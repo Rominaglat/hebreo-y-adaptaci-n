@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useJourney } from '@/hooks/useJourney';
 import { useP2 } from '@/lib/portal2/i18n';
-import { PLACEMENT_QUESTIONS, placementStage, savePlacement } from '@/lib/portal2/placement';
+import { PLACEMENT_QUESTIONS, placementStage, storePlacement } from '@/lib/portal2/placement';
 import { STAGES } from '@/lib/portal2/journey';
-import { hasSeenWelcome, markWelcomeSeen, startPortal2Tour, type WelcomeStart } from '@/lib/portal2/events';
+import { fetchWelcomeSeen, storeWelcomeSeen, startPortal2Tour, type WelcomeStart } from '@/lib/portal2/events';
 import rominaPhoto from '@/assets/romina.jpg';
 import { cn } from '@/lib/utils';
 
@@ -39,10 +39,14 @@ export function Portal2Welcome() {
 
   // Auto-open once per user.
   useEffect(() => {
-    if (user && !hasSeenWelcome(user.id)) {
+    if (!user) return;
+    let cancelled = false;
+    fetchWelcomeSeen(user.id).then((seen) => {
+      if (cancelled || seen) return;
       setStep('intro');
       setOpen(true);
-    }
+    });
+    return () => { cancelled = true; };
   }, [user]);
 
   // Open on demand (help menu / map CTA).
@@ -68,7 +72,7 @@ export function Portal2Welcome() {
   }, []);
 
   const close = () => {
-    if (user) markWelcomeSeen(user.id);
+    if (user) void storeWelcomeSeen(user.id);
     setOpen(false);
   };
 
@@ -93,7 +97,7 @@ export function Portal2Welcome() {
     }
     const stage = placementStage(next);
     if (user) {
-      savePlacement(user.id, { stage, goal: next.goal ?? null, answeredAt: new Date().toISOString() });
+      void storePlacement(user.id, { stage, goal: next.goal ?? null, answeredAt: new Date().toISOString() });
     }
     setResultStage(stage);
     setFromProgress(false);

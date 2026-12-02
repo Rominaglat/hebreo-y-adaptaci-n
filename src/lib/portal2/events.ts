@@ -14,11 +14,5 @@ export const openPortal2Video = () => window.dispatchEvent(new Event('portal2:vi
 export const setPortal2Sidebar = (open: boolean) =>
   window.dispatchEvent(new CustomEvent('portal2:sidebar', { detail: open }));
 
-// ── "seen" flags (per browser in the demo) ──
-const welcomeKey = (uid: string) => `portal2:welcome-seen:${uid}`;
-export const hasSeenWelcome = (uid: string) => {
-  try { return localStorage.getItem(welcomeKey(uid)) === '1'; } catch { return true; }
-};
-export const markWelcomeSeen = (uid: string) => {
-  try { localStorage.setItem(welcomeKey(uid), '1'); } catch { /* ignore */ }
-};
+// "Saw the Portal 2.0 welcome" flag lives in ./storage.
+export { fetchWelcomeSeen, storeWelcomeSeen } from './storage';

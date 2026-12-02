@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeJourney, STAGES, type JourneyInput } from './journey';
+import { computeJourney, isModuleSkippedByPlacement, STAGES, type JourneyInput } from './journey';
 import { placementStage } from './placement';
 
 const parts = STAGES.flatMap((s) => s.parts);
@@ -102,5 +102,19 @@ describe('placementStage', () => {
   });
   it('puts a beginner who reads slowly at stage B', () => {
     expect(placementStage({ time: 1, reading: 2, greeting: 0, introduce: 1, past: 3, street: 0 })).toBe(1);
+  });
+});
+
+
+describe('isModuleSkippedByPlacement', () => {
+  // A course split between stage B and stage C (Ezra B).
+  const ezraB2 = STAGES[2].parts.find((p) => p.moduleIds)!;
+  const ezraB = STAGES[1].parts.find((p) => p.courseId === ezraB2.courseId)!;
+  it('skips earlier-stage modules only', () => {
+    expect(isModuleSkippedByPlacement(ezraB.courseId, ezraB.moduleIds![0], 2)).toBe(true);
+    expect(isModuleSkippedByPlacement(ezraB2.courseId, ezraB2.moduleIds![0], 2)).toBe(false);
+  });
+  it('skips nothing without placement', () => {
+    expect(isModuleSkippedByPlacement(STAGES[0].parts[0].courseId, 'any', null)).toBe(false);
   });
 });

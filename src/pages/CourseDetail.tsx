@@ -29,6 +29,8 @@ import { NewBadge } from '@/components/NewBadge';
 import { useLessonBookmarks } from '@/hooks/useLessonBookmarks';
 import { getFilePreviewKind } from '@/lib/filePreview';
 import { computeLessonLocks, hasStartedCourse, type LessonLock } from '@/lib/lessonGating';
+import { fetchPlacement } from '@/lib/portal2/placement';
+import { isModuleSkippedByPlacement } from '@/lib/portal2/journey';
 import { persistWithAuthRetry, planVideoEnd, unlockedAfterCompleting } from '@/lib/videoCompletion';
 import { clearChatLesson, setChatLesson } from '@/lib/aiChatContext';
 import { ToastAction } from '@/components/ui/toast';
@@ -260,6 +262,24 @@ export default function CourseDetail() {
   // The map also carries WHY each lesson is locked, so the message can name
   // the blocking lesson or the blocking course instead of saying "the
   // previous one" and leaving the student to guess.
+  // Portal 2.0: lessons of stages the placement questionnaire skipped don't
+  // hold back the sequential gate (mirrors portal2_lesson_skipped()).
+  const [placementStage, setPlacementStage] = useState<number | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    fetchPlacement(user.id).then((p) => { if (!cancelled) setPlacementStage(p?.stage ?? null); });
+    return () => { cancelled = true; };
+  }, [user]);
+  const skippedLessonIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (!id || placementStage === null) return ids;
+    modules.forEach((m) => {
+      if (isModuleSkippedByPlacement(id, m.id, placementStage)) m.lessons.forEach((l) => ids.add(l.id));
+    });
+    return ids;
+  }, [id, modules, placementStage]);
+
   const lessonLocks = useMemo(
     () =>
       computeLessonLocks({
@@ -267,8 +287,9 @@ export default function CourseDetail() {
         lessonsInOrder: course?.lessons_in_order !== false,
         courseUnlocked,
         isStaff: isAdminOrInstructor,
+        skippedLessonIds,
       }),
-    [modules, isAdminOrInstructor, courseUnlocked, course],
+    [modules, isAdminOrInstructor, courseUnlocked, course, skippedLessonIds],
   );
 
   const lockedLessonIds = useMemo(

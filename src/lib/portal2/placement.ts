@@ -2,7 +2,7 @@
 //
 // Friendly multiple choice, no grades and no "wrong answer" feedback: every
 // question has a "not yet" option, and the result is only a suggested
-// starting stage on the map. Draft pending Romina's approval.
+// starting stage on the map. Approved by Romina (2026-12-02).
 
 import type { Lang } from './journey';
 
@@ -131,27 +131,6 @@ export function placementStage(answers: Record<string, number>): number {
   return 0;
 }
 
-// ── Storage (demo: per-browser; at launch this moves to the profile) ──
-const key = (userId: string) => `portal2:placement:${userId}`;
-
-export interface PlacementResult {
-  stage: number;
-  goal: number | null;
-  answeredAt: string;
-}
-
-export function loadPlacement(userId: string): PlacementResult | null {
-  try {
-    const raw = localStorage.getItem(key(userId));
-    return raw ? (JSON.parse(raw) as PlacementResult) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function savePlacement(userId: string, result: PlacementResult) {
-  try {
-    localStorage.setItem(key(userId), JSON.stringify(result));
-  } catch { /* ignore */ }
-  window.dispatchEvent(new Event('portal2:placement'));
-}
+// Storage lives in ./storage (database after launch, localStorage before).
+export type { StoredPlacement as PlacementResult } from './storage';
+export { fetchPlacement, storePlacement } from './storage';

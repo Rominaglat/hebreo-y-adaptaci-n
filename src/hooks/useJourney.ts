@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { computeJourney, MAP_COURSE_IDS, type Journey } from '@/lib/portal2/journey';
-import { loadPlacement, type PlacementResult } from '@/lib/portal2/placement';
+import { fetchPlacement, type PlacementResult } from '@/lib/portal2/placement';
 
 interface Structure {
   courses: { id: string; title: string; thumbnail_url: string | null }[];
@@ -27,7 +27,9 @@ export function useJourney(studentId?: string | null) {
   const targetId = studentId || user?.id || null;
   const [structure, setStructure] = useState<Structure | null>(null);
   const [completed, setCompleted] = useState<Completions | null>(null);
-  const [placement, setPlacement] = useState<PlacementResult | null>(null);
+  // Placement of `targetId` — `for` guards against a late answer for a
+  // previously viewed student; undefined = still loading.
+  const [placementState, setPlacementState] = useState<{ for: string; value: PlacementResult | null } | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   // Course structure (same for everyone).
@@ -91,9 +93,10 @@ export function useJourney(studentId?: string | null) {
     return () => { cancelled = true; };
   }, [targetId]);
 
-  // Placement answer (stored per browser in the demo).
+  // Placement answer (database after launch, this browser before).
   const refreshPlacement = useCallback(() => {
-    setPlacement(targetId ? loadPlacement(targetId) : null);
+    if (!targetId) return;
+    fetchPlacement(targetId).then((value) => setPlacementState({ for: targetId, value }));
   }, [targetId]);
   useEffect(() => {
     refreshPlacement();
@@ -101,8 +104,11 @@ export function useJourney(studentId?: string | null) {
     return () => window.removeEventListener('portal2:placement', refreshPlacement);
   }, [refreshPlacement]);
 
+  const placementReady = !!targetId && placementState?.for === targetId;
+  const placement = placementReady ? placementState!.value : null;
+
   const journey: Journey | null = useMemo(() => {
-    if (!structure || !completed) return null;
+    if (!structure || !completed || !placementReady) return null;
     return computeJourney({
       courses: structure.courses,
       lessonIdsByCourse: structure.lessonIdsByCourse,
@@ -110,10 +116,12 @@ export function useJourney(studentId?: string | null) {
       moduleTitles: structure.moduleTitles,
       completedLessonIds: completed.ids,
       recentCompletions: completed.recent,
-      // Students with real progress are placed by what they watched.
-      placementStage: completed.ids.size > 0 ? null : placement?.stage ?? null,
+      // Placement is only ever saved for a student with no progress (the
+      // server enforces it); once saved it keeps counting the earlier stages
+      // as known, also after they start the stage they were placed in.
+      placementStage: placement?.stage ?? null,
     });
-  }, [structure, completed, placement]);
+  }, [structure, completed, placement, placementReady]);
 
   return { journey, placement, loading: !journey && !error, error, targetId };
 }

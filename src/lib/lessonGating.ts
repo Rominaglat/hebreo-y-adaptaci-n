@@ -47,6 +47,12 @@ export type LessonGateInput<L extends GatingLesson = GatingLesson> = {
   /** The is_course_unlocked() verdict for this course and user. */
   courseUnlocked: boolean;
   isStaff: boolean;
+  /**
+   * Portal 2.0: lessons of stages the placement questionnaire skipped. They
+   * count as done for the sequential rule (mirrors portal2_lesson_skipped()
+   * in is_lesson_unlocked) but are not shown as completed.
+   */
+  skippedLessonIds?: Set<string>;
 };
 
 /** Flatten to the order a student walks the course in: module order, then
@@ -89,7 +95,8 @@ export function computeLessonLocks<L extends GatingLesson>(
     if (lesson.is_completed) continue;
     if (blocker) {
       locks.set(lesson.id, { reason: 'lesson', blockedBy: blocker });
-    } else if (!lesson.is_hidden) {
+    } else if (!lesson.is_hidden && !input.skippedLessonIds?.has(lesson.id)) {
+      // Hidden and placement-skipped lessons never become the frontier.
       blocker = lesson;
     }
   }

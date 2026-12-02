@@ -114,3 +114,26 @@ describe('computeLessonLocks — cross-course gate', () => {
     expect(computeLessonLocks({ ...base, modules, courseUnlocked: false }).size).toBe(0);
   });
 });
+
+
+describe('Portal 2.0 placement-skipped lessons', () => {
+  const L = (id: string, order: number, done = false) => ({ id, title: id, order_index: order, is_completed: done });
+  const modules = [
+    { id: 'm1', order_index: 0, lessons: [L('a', 0), L('b', 1)] },
+    { id: 'm2', order_index: 1, lessons: [L('c', 0), L('d', 1)] },
+  ];
+  const base = { modules, lessonsInOrder: true, courseUnlocked: true, isStaff: false };
+
+  it('lets a placed student start the module after the skipped one', () => {
+    const locks = computeLessonLocks({ ...base, skippedLessonIds: new Set(['a', 'b']) });
+    expect(locks.has('a')).toBe(false);
+    expect(locks.has('b')).toBe(false);
+    expect(locks.has('c')).toBe(false);
+    expect(locks.get('d')?.blockedBy?.id).toBe('c');
+  });
+
+  it('without placement the first module still gates the second', () => {
+    const locks = computeLessonLocks(base);
+    expect(locks.get('c')?.blockedBy?.id).toBe('a');
+  });
+});

@@ -146,6 +146,18 @@ export const EXTRA_COURSE_IDS = [
 /** Every course that appears on the map (stages + extras). */
 export const MAP_COURSE_IDS = [...new Set([...STAGES.flatMap((s) => s.parts.map((p) => p.courseId)), ...EXTRA_COURSE_IDS])];
 
+/**
+ * True when this module of this course belongs to a stage BEFORE the one the
+ * placement questionnaire put the student in. Mirrors portal2_lesson_skipped()
+ * in the database (migration 20261202120000_portal2_launch.sql).
+ */
+export function isModuleSkippedByPlacement(courseId: string, moduleId: string, placementStage: number | null): boolean {
+  if (placementStage === null) return false;
+  return STAGES.slice(0, placementStage).some((s) =>
+    s.parts.some((p) => p.courseId === courseId && (!p.moduleIds || p.moduleIds.includes(moduleId))),
+  );
+}
+
 /** A stage counts as finished at this share of its lessons. */
 export const STAGE_DONE_THRESHOLD = 0.9;
 /** Plan horizon shown to the student. */
