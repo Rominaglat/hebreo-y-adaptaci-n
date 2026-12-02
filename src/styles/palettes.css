@@ -1,0 +1,226 @@
+/*
+ * Portal 2.0 — colour palettes.
+ *
+ * Each palette overrides the design tokens from index.css when
+ * <html data-palette="…"> is set (see src/lib/portal2/palette.ts).
+ * "original" sets nothing, so the tenant branding from the database
+ * (TenantContext) keeps working exactly as before.
+ *
+ * Same structure and hierarchy as today — only livelier colours:
+ * a clean warm-white canvas instead of yellowed cream, a brighter
+ * terracotta, and a fresh complementary accent.
+ */
+
+/* ───────────── Sol — closest to today, just brighter ───────────── */
+html[data-palette="sol"] {
+  --background: 36 100% 97%;
+  --foreground: 20 40% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 20 40% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 20 40% 12%;
+  --primary: 15 80% 52%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 28 100% 92%;
+  --secondary-foreground: 20 40% 14%;
+  --muted: 33 60% 94%;
+  --muted-foreground: 20 15% 38%;
+  --accent: 262 70% 56%;
+  --accent-foreground: 0 0% 100%;
+  --border: 30 45% 87%;
+  --input: 30 45% 87%;
+  --ring: 15 80% 52%;
+
+  --gradient-primary: linear-gradient(135deg, hsl(18 88% 56%), hsl(8 76% 48%));
+  --gradient-accent: linear-gradient(135deg, hsl(18 88% 56%), hsl(40 96% 56%));
+  --gradient-subtle: linear-gradient(180deg, hsl(36 100% 97%), hsl(30 100% 94%));
+  --gradient-card: linear-gradient(145deg, hsl(0 0% 100%), hsl(34 100% 97%));
+  --gradient-hero: linear-gradient(135deg, hsl(20 90% 56%) 0%, hsl(352 74% 56%) 55%, hsl(262 66% 54%) 100%);
+  --shadow-glow: 0 0 24px hsl(15 80% 52% / 0.28);
+  --shadow-glow-lg: 0 0 40px hsl(15 80% 52% / 0.38);
+
+  --sidebar-background: 14 74% 50%;
+  --sidebar-foreground: 0 0% 100%;
+  --sidebar-primary: 0 0% 100%;
+  --sidebar-primary-foreground: 14 74% 40%;
+  --sidebar-accent: 12 68% 43%;
+  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-border: 16 80% 60%;
+  --sidebar-ring: 0 0% 100%;
+  --sidebar-gradient: linear-gradient(180deg, hsl(20 90% 56%) 0%, hsl(12 76% 49%) 55%, hsl(4 66% 42%) 100%);
+}
+html.dark[data-palette="sol"] {
+  --background: 20 30% 8%;
+  --foreground: 36 60% 93%;
+  --card: 20 26% 11%;
+  --card-foreground: 36 60% 93%;
+  --popover: 20 26% 11%;
+  --popover-foreground: 36 60% 93%;
+  --primary: 17 88% 60%;
+  --primary-foreground: 20 30% 8%;
+  --secondary: 20 22% 18%;
+  --secondary-foreground: 36 60% 93%;
+  --muted: 20 20% 16%;
+  --muted-foreground: 32 18% 66%;
+  --accent: 262 80% 70%;
+  --accent-foreground: 20 30% 8%;
+  --border: 20 18% 22%;
+  --input: 20 18% 22%;
+  --ring: 17 88% 60%;
+  --gradient-subtle: linear-gradient(180deg, hsl(20 30% 8%), hsl(20 26% 10%));
+  --gradient-card: linear-gradient(145deg, hsl(20 26% 11%), hsl(20 24% 13%));
+  --gradient-hero: linear-gradient(135deg, hsl(18 70% 38%) 0%, hsl(352 55% 36%) 55%, hsl(262 50% 34%) 100%);
+  --sidebar-background: 14 55% 22%;
+  --sidebar-accent: 14 45% 28%;
+  --sidebar-border: 14 40% 30%;
+  --sidebar-gradient: linear-gradient(180deg, hsl(18 60% 26%) 0%, hsl(10 50% 18%) 100%);
+}
+
+/* ───────────── Mediterráneo — coral + deep sea teal ───────────── */
+html[data-palette="mar"] {
+  --background: 45 45% 97%;
+  --foreground: 200 30% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 200 30% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 200 30% 12%;
+  --primary: 12 86% 57%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 188 55% 92%;
+  --secondary-foreground: 196 40% 14%;
+  --muted: 42 30% 93%;
+  --muted-foreground: 200 10% 38%;
+  --accent: 188 78% 31%;
+  --accent-foreground: 0 0% 100%;
+  --border: 40 22% 86%;
+  --input: 40 22% 86%;
+  --ring: 12 86% 57%;
+
+  --gradient-primary: linear-gradient(135deg, hsl(14 90% 60%), hsl(6 78% 52%));
+  --gradient-accent: linear-gradient(135deg, hsl(12 86% 58%), hsl(36 95% 58%));
+  --gradient-subtle: linear-gradient(180deg, hsl(45 45% 97%), hsl(188 40% 95%));
+  --gradient-card: linear-gradient(145deg, hsl(0 0% 100%), hsl(45 40% 97%));
+  --gradient-hero: linear-gradient(135deg, hsl(12 86% 57%) 0%, hsl(28 90% 58%) 45%, hsl(188 78% 31%) 100%);
+  --shadow-glow: 0 0 24px hsl(12 86% 57% / 0.28);
+  --shadow-glow-lg: 0 0 40px hsl(12 86% 57% / 0.38);
+
+  --sidebar-background: 193 58% 15%;
+  --sidebar-foreground: 45 50% 95%;
+  --sidebar-primary: 12 90% 62%;
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 193 42% 22%;
+  --sidebar-accent-foreground: 45 50% 95%;
+  --sidebar-border: 193 35% 24%;
+  --sidebar-ring: 12 90% 62%;
+}
+html.dark[data-palette="mar"] {
+  --background: 200 35% 7%;
+  --foreground: 45 40% 93%;
+  --card: 198 30% 10%;
+  --card-foreground: 45 40% 93%;
+  --popover: 198 30% 10%;
+  --popover-foreground: 45 40% 93%;
+  --primary: 12 90% 63%;
+  --primary-foreground: 200 35% 7%;
+  --secondary: 196 28% 16%;
+  --secondary-foreground: 45 40% 93%;
+  --muted: 198 24% 14%;
+  --muted-foreground: 190 12% 66%;
+  --accent: 186 65% 45%;
+  --accent-foreground: 200 35% 7%;
+  --border: 198 20% 20%;
+  --input: 198 20% 20%;
+  --ring: 12 90% 63%;
+  --gradient-subtle: linear-gradient(180deg, hsl(200 35% 7%), hsl(198 30% 9%));
+  --gradient-card: linear-gradient(145deg, hsl(198 30% 10%), hsl(198 28% 12%));
+  --gradient-hero: linear-gradient(135deg, hsl(12 70% 42%) 0%, hsl(28 70% 40%) 45%, hsl(188 70% 24%) 100%);
+  --sidebar-background: 196 45% 6%;
+  --sidebar-accent: 196 32% 13%;
+  --sidebar-border: 196 26% 17%;
+}
+
+/* ───────────── Atardecer — sunset orange, rose and plum ───────────── */
+html[data-palette="atardecer"] {
+  --background: 18 100% 98%;
+  --foreground: 285 30% 13%;
+  --card: 0 0% 100%;
+  --card-foreground: 285 30% 13%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 285 30% 13%;
+  --primary: 14 82% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 340 85% 95%;
+  --secondary-foreground: 285 30% 15%;
+  --muted: 20 50% 95%;
+  --muted-foreground: 285 10% 40%;
+  --accent: 270 58% 52%;
+  --accent-foreground: 0 0% 100%;
+  --border: 15 40% 89%;
+  --input: 15 40% 89%;
+  --ring: 14 82% 55%;
+
+  --gradient-primary: linear-gradient(135deg, hsl(22 92% 58%), hsl(350 78% 56%));
+  --gradient-accent: linear-gradient(135deg, hsl(14 86% 57%), hsl(42 96% 58%));
+  --gradient-subtle: linear-gradient(180deg, hsl(18 100% 98%), hsl(340 80% 97%));
+  --gradient-card: linear-gradient(145deg, hsl(0 0% 100%), hsl(18 100% 98%));
+  --gradient-hero: linear-gradient(135deg, hsl(28 94% 58%) 0%, hsl(350 78% 56%) 50%, hsl(270 58% 46%) 100%);
+  --shadow-glow: 0 0 24px hsl(14 82% 55% / 0.28);
+  --shadow-glow-lg: 0 0 40px hsl(14 82% 55% / 0.38);
+
+  --sidebar-background: 350 70% 52%;
+  --sidebar-foreground: 0 0% 100%;
+  --sidebar-primary: 0 0% 100%;
+  --sidebar-primary-foreground: 350 70% 42%;
+  --sidebar-accent: 340 60% 44%;
+  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-border: 350 80% 64%;
+  --sidebar-ring: 0 0% 100%;
+  --sidebar-gradient: linear-gradient(180deg, hsl(28 94% 57%) 0%, hsl(352 76% 55%) 50%, hsl(276 52% 42%) 100%);
+}
+html.dark[data-palette="atardecer"] {
+  --background: 285 30% 7%;
+  --foreground: 20 60% 94%;
+  --card: 285 26% 10%;
+  --card-foreground: 20 60% 94%;
+  --popover: 285 26% 10%;
+  --popover-foreground: 20 60% 94%;
+  --primary: 18 92% 62%;
+  --primary-foreground: 285 30% 7%;
+  --secondary: 290 20% 17%;
+  --secondary-foreground: 20 60% 94%;
+  --muted: 288 18% 15%;
+  --muted-foreground: 300 10% 68%;
+  --accent: 270 70% 68%;
+  --accent-foreground: 285 30% 7%;
+  --border: 288 16% 21%;
+  --input: 288 16% 21%;
+  --ring: 18 92% 62%;
+  --gradient-subtle: linear-gradient(180deg, hsl(285 30% 7%), hsl(285 26% 9%));
+  --gradient-card: linear-gradient(145deg, hsl(285 26% 10%), hsl(285 24% 12%));
+  --gradient-hero: linear-gradient(135deg, hsl(24 72% 42%) 0%, hsl(350 58% 40%) 50%, hsl(270 50% 34%) 100%);
+  --sidebar-background: 300 30% 14%;
+  --sidebar-accent: 300 24% 20%;
+  --sidebar-border: 300 20% 24%;
+  --sidebar-gradient: linear-gradient(180deg, hsl(20 55% 24%) 0%, hsl(345 45% 20%) 50%, hsl(280 40% 16%) 100%);
+}
+
+/* Sidebar gradient (palettes that define --sidebar-gradient). */
+html[data-palette] aside.bg-sidebar {
+  background-image: var(--sidebar-gradient, none);
+}
+
+/* Learning-map scenery (Portal 2.0) — works with every palette. */
+:root {
+  --map-land-1: 100 48% 86%;
+  --map-land-2: 130 38% 80%;
+  --map-river: 195 75% 72%;
+  --map-road: 40 70% 90%;
+  --map-road-edge: 35 40% 70%;
+}
+.dark {
+  --map-land-1: 140 22% 16%;
+  --map-land-2: 150 20% 12%;
+  --map-river: 200 45% 30%;
+  --map-road: 35 20% 26%;
+  --map-road-edge: 35 15% 38%;
+}

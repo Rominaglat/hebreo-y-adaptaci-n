@@ -294,6 +294,7 @@ export function FloatingAiChat() {
       {/* FAB */}
       {!isOpen && (
         <div
+          data-tour="ai-chat"
           className="fixed z-[9999] cursor-grab active:cursor-grabbing touch-none animate-fab-in"
           style={{ left: fab.pos.x, top: fab.pos.y }}
           onPointerDown={fab.onPointerDown}

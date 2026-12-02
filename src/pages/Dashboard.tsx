@@ -24,6 +24,7 @@ import { StreakIndicator } from '@/components/StreakIndicator';
 import GoalWidget from '@/components/GoalWidget';
 import { AchievementsGrid } from '@/components/AchievementBadge';
 import { RecommendedCourses } from '@/components/RecommendedCourses';
+import { JourneyCard } from '@/components/portal2/JourneyCard';
 import {
   Dialog,
   DialogContent,
@@ -380,6 +381,9 @@ export default function Dashboard() {
             </Button>
           </div>
         </motion.div>
+
+        {/* Portal 2.0 — where the student is on the stage map */}
+        <JourneyCard />
 
         {/* Stats Grid - Animated stat cards */}
         {loading ? (

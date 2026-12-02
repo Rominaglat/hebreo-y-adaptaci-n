@@ -36,6 +36,7 @@ const SatisfactionSurvey = lazy(() => import("./pages/SatisfactionSurvey"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const InstallApp = lazy(() => import("./pages/InstallApp"));
 const LearningPath = lazy(() => import("./pages/LearningPath"));
+const Journey = lazy(() => import("./pages/Journey"));
 const SecuritySettings = lazy(() => import("./pages/SecuritySettings"));
 const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 const Privacy = lazy(() => import("./pages/Privacy"));
@@ -98,6 +99,8 @@ const App = () => (
                       <Route path="/settings/security" element={<SecuritySettings />} />
                       <Route path="/install" element={<InstallApp />} />
                       <Route path="/learning-path" element={<ProtectedRoute denyLead><LearningPath /></ProtectedRoute>} />
+                      {/* Portal 2.0 — the learning map */}
+                      <Route path="/mi-camino" element={<ProtectedRoute denyLead><Journey /></ProtectedRoute>} />
                       {/* Monthly satisfaction survey — deliberately NOT in the nav;
                           reachable only through the link the admins send out. */}
                       <Route path="/encuesta" element={<ProtectedRoute denyLead><SatisfactionSurvey /></ProtectedRoute>} />

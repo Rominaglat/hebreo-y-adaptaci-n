@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode, useCallback,
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { SINGLE_TENANT_ID, SINGLE_TENANT_SLUG } from '@/constants/singleTenant';
+import { applyPalette, getActivePalette } from '@/lib/portal2/palette';
 
 export interface Tenant {
   id: string;
@@ -137,6 +138,12 @@ export function TenantProvider({ children }: { children: ReactNode }) {
 
   // Apply tenant-specific branding - Auto-generates dark mode from light colors
   const applyTenantBranding = (settings: TenantSettings) => {
+    // Portal 2.0: a code palette (src/styles/palettes.css) replaces the
+    // database branding while it is active.
+    if (getActivePalette() !== 'original') {
+      applyPalette();
+      return;
+    }
     const root = document.documentElement;
     const isDark = getCurrentTheme() === 'dark';
 
