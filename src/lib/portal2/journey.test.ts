@@ -2,20 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { computeJourney, STAGES, type JourneyInput } from './journey';
 import { placementStage } from './placement';
 
-const courses = STAGES.flatMap((s) => s.courseIds).map((id) => ({ id, title: id }));
+const parts = STAGES.flatMap((s) => s.parts);
+const courses = [...new Set(parts.map((p) => p.courseId))].map((id) => ({ id, title: id }));
+const moduleIds = [...new Set(parts.flatMap((p) => p.moduleIds ?? []))];
+// Courses split across stages get their lessons from the module map.
+const lessonIdsByModule = Object.fromEntries(
+  moduleIds.map((m) => [m, Array.from({ length: 10 }, (_, i) => `${m}-l${i}`)]),
+);
 const lessonIdsByCourse = Object.fromEntries(
   courses.map((c) => [c.id, Array.from({ length: 10 }, (_, i) => `${c.id}-l${i}`)]),
 );
+const lessonsOf = (p: (typeof parts)[number]) =>
+  p.moduleIds ? p.moduleIds.flatMap((m) => lessonIdsByModule[m]) : lessonIdsByCourse[p.courseId];
 
 const input = (completed: string[], placementStage: number | null = null): JourneyInput => ({
   courses,
   lessonIdsByCourse,
+  lessonIdsByModule,
   completedLessonIds: new Set(completed),
   placementStage,
   today: new Date('2026-12-01T00:00:00Z'),
 });
 
-const allOf = (stageIdx: number) => STAGES[stageIdx].courseIds.flatMap((id) => lessonIdsByCourse[id]);
+const allOf = (stageIdx: number) => STAGES[stageIdx].parts.flatMap(lessonsOf);
 
 describe('computeJourney', () => {
   it('starts a brand-new student at stage A', () => {
@@ -56,6 +65,24 @@ describe('computeJourney', () => {
     const ends = j.stages.map((s) => s.plannedEnd!.getTime());
     expect([...ends].sort((a, b) => a - b)).toEqual(ends);
     expect(j.stages[0].inPlan).toBe(true);
+  });
+
+  it('counts only the listed modules of a course split across stages', () => {
+    const ezraB = STAGES[1].parts.find((p) => p.moduleIds)!;
+    const j = computeJourney(input(lessonsOf(ezraB)));
+    const row = j.stages[1].courses.find((c) => c.key.startsWith(ezraB.courseId))!;
+    expect(row.pct).toBe(100);
+    // The same course's other module (stage C) is untouched.
+    const other = j.stages[2].courses.find((c) => c.id === ezraB.courseId);
+    expect(other?.pct ?? 0).toBe(0);
+  });
+
+  it('plans at the default pace, or at the student\'s own recent pace', () => {
+    const slow = computeJourney(input([]));
+    expect(slow.paceIsPersonal).toBe(false);
+    const fast = computeJourney({ ...input(['x']), recentCompletions: 40 });
+    expect(fast.paceIsPersonal).toBe(true);
+    expect(fast.stages[1].weeks).toBeLessThan(slow.stages[1].weeks);
   });
 
   it('reports everything done when all stages are finished', () => {

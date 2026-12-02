@@ -30,6 +30,7 @@ function CourseRow({ c, tr }: { c: CourseProgress; tr: ReturnType<typeof useP2>[
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold leading-tight line-clamp-2">{c.title}</p>
+        {c.subtitle && <p className="text-xs text-muted-foreground leading-tight mt-0.5">{c.subtitle}</p>}
         <div className="mt-1.5 flex items-center gap-2">
           <div className="h-1.5 flex-1 rounded-full bg-muted overflow-hidden">
             <div className="h-full rounded-full bg-primary" style={{ width: `${c.pct}%` }} />
@@ -92,7 +93,7 @@ function StagePanel({ s, dateLocale }: { s: StageProgress; dateLocale: Locale })
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{tr('journey.time')}</p>
               <p className="mt-0.5">
-                {tr('journey.weeks', { n: s.def.weeks })}
+                {tr('journey.weeks', { n: s.weeks })}
                 {s.plannedEnd && (s.status === 'current' || s.status === 'upcoming') && (
                   <span className="text-muted-foreground"> · {tr('journey.finishBy', { d: format(s.plannedEnd, 'd MMM', { locale: dateLocale }) })}</span>
                 )}
@@ -102,7 +103,7 @@ function StagePanel({ s, dateLocale }: { s: StageProgress; dateLocale: Locale })
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">{tr('journey.courses')}</p>
             <div className="space-y-2">
-              {s.courses.map((c) => <CourseRow key={c.id} c={c} tr={tr} />)}
+              {s.courses.map((c) => <CourseRow key={c.key} c={c} tr={tr} />)}
             </div>
           </div>
         </CardContent>
@@ -259,7 +260,7 @@ export default function Journey() {
           <Card className="border-border/60">
             <CardContent className="p-5">
               <p className="font-bold">{tr('journey.plan')}</p>
-              <p className="text-xs text-muted-foreground mt-0.5">{tr('journey.planHint')}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{tr(journey.paceIsPersonal ? 'journey.planHint' : 'journey.planHintDefault')}</p>
               <ol className="mt-4 space-y-3">
                 {journey.stages.filter((s) => s.status === 'current' || s.status === 'upcoming').map((s) => (
                   <li key={s.def.key} className={cn('flex items-center gap-3', !s.inPlan && 'opacity-45')}>
@@ -287,7 +288,7 @@ export default function Journey() {
           <h3 className="text-lg font-bold">{tr('journey.extras')}</h3>
           <p className="text-sm text-muted-foreground">{tr('journey.extrasHint')}</p>
           <div className="mt-3 grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            {journey.extras.map((c) => <CourseRow key={c.id} c={c} tr={tr} />)}
+            {journey.extras.map((c) => <CourseRow key={c.key} c={c} tr={tr} />)}
           </div>
         </div>
       )}

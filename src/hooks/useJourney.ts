@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { computeJourney, STAGES, EXTRA_COURSE_IDS, type Journey } from '@/lib/portal2/journey';
+import { computeJourney, MAP_COURSE_IDS, type Journey } from '@/lib/portal2/journey';
 import { loadPlacement, type PlacementResult } from '@/lib/portal2/placement';
-
-const MAP_COURSE_IDS = [...STAGES.flatMap((s) => s.courseIds), ...EXTRA_COURSE_IDS];
 
 interface Structure {
   courses: { id: string; title: string; thumbnail_url: string | null }[];
   lessonIdsByCourse: Record<string, string[]>;
+  lessonIdsByModule: Record<string, string[]>;
+  moduleTitles: Record<string, string>;
+}
+
+interface Completions {
+  ids: Set<string>;
+  /** Completed in the last 28 days. */
+  recent: number;
 }
 
 /**
@@ -20,7 +26,7 @@ export function useJourney(studentId?: string | null) {
   const { user } = useAuth();
   const targetId = studentId || user?.id || null;
   const [structure, setStructure] = useState<Structure | null>(null);
-  const [completed, setCompleted] = useState<Set<string> | null>(null);
+  const [completed, setCompleted] = useState<Completions | null>(null);
   const [placement, setPlacement] = useState<PlacementResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,7 +36,7 @@ export function useJourney(studentId?: string | null) {
     (async () => {
       const [coursesRes, modulesRes, lessonsRes] = await Promise.all([
         supabase.from('courses').select('id, title, thumbnail_url').in('id', MAP_COURSE_IDS),
-        supabase.from('modules').select('id, course_id').in('course_id', MAP_COURSE_IDS),
+        supabase.from('modules').select('id, course_id, title').in('course_id', MAP_COURSE_IDS),
         supabase.from('lessons').select('id, module_id, is_hidden'),
       ]);
       if (cancelled) return;
@@ -39,17 +45,25 @@ export function useJourney(studentId?: string | null) {
         return;
       }
       const courseOfModule = new Map<string, string>();
-      (modulesRes.data ?? []).forEach((m) => courseOfModule.set(m.id, m.course_id));
+      const moduleTitles: Record<string, string> = {};
+      (modulesRes.data ?? []).forEach((m) => {
+        courseOfModule.set(m.id, m.course_id);
+        moduleTitles[m.id] = m.title;
+      });
       const lessonIdsByCourse: Record<string, string[]> = {};
+      const lessonIdsByModule: Record<string, string[]> = {};
       (lessonsRes.data ?? []).forEach((l) => {
         if (l.is_hidden) return;
         const courseId = courseOfModule.get(l.module_id);
         if (!courseId) return;
         (lessonIdsByCourse[courseId] ??= []).push(l.id);
+        (lessonIdsByModule[l.module_id] ??= []).push(l.id);
       });
       setStructure({
         courses: (coursesRes.data ?? []).filter((c) => MAP_COURSE_IDS.includes(c.id)),
         lessonIdsByCourse,
+        lessonIdsByModule,
+        moduleTitles,
       });
     })();
     return () => { cancelled = true; };
@@ -63,11 +77,16 @@ export function useJourney(studentId?: string | null) {
     (async () => {
       const { data, error: err } = await supabase
         .from('lesson_completions')
-        .select('lesson_id, user_id')
+        .select('lesson_id, user_id, completed_at')
         .eq('user_id', targetId);
       if (cancelled) return;
       if (err) { setError(err.message); return; }
-      setCompleted(new Set((data ?? []).filter((r) => r.user_id === targetId).map((r) => r.lesson_id)));
+      const rows = (data ?? []).filter((r) => r.user_id === targetId);
+      const since = Date.now() - 28 * 86_400_000;
+      setCompleted({
+        ids: new Set(rows.map((r) => r.lesson_id)),
+        recent: rows.filter((r) => r.completed_at && new Date(r.completed_at).getTime() >= since).length,
+      });
     })();
     return () => { cancelled = true; };
   }, [targetId]);
@@ -87,9 +106,12 @@ export function useJourney(studentId?: string | null) {
     return computeJourney({
       courses: structure.courses,
       lessonIdsByCourse: structure.lessonIdsByCourse,
-      completedLessonIds: completed,
+      lessonIdsByModule: structure.lessonIdsByModule,
+      moduleTitles: structure.moduleTitles,
+      completedLessonIds: completed.ids,
+      recentCompletions: completed.recent,
       // Students with real progress are placed by what they watched.
-      placementStage: completed.size > 0 ? null : placement?.stage ?? null,
+      placementStage: completed.ids.size > 0 ? null : placement?.stage ?? null,
     });
   }, [structure, completed, placement]);
 

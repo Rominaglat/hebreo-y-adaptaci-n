@@ -28,7 +28,7 @@ const STRINGS: Record<string, L10n> = {
   'journey.outcome': { es: 'Al terminar esta etapa vas a poder…', he: 'בסוף השלב הזה תוכל/י…', en: 'By the end of this stage you will…' },
   'journey.life': { es: 'Cómo cambia tu día a día', he: 'מה זה משנה ביומיום', en: 'How your daily life changes' },
   'journey.time': { es: 'Tiempo estimado', he: 'זמן משוער', en: 'Estimated time' },
-  'journey.weeks': { es: '~{n} semanas (3 h por semana)', he: '~{n} שבועות (3 שעות בשבוע)', en: '~{n} weeks (3 h a week)' },
+  'journey.weeks': { es: '~{n} semanas', he: '~{n} שבועות', en: '~{n} weeks' },
   'journey.finishBy': { es: 'Terminas aprox. el {d}', he: 'מסיימים בערך ב-{d}', en: 'You finish around {d}' },
   'journey.courses': { es: 'Cursos de esta etapa', he: 'הקורסים בשלב', en: 'Courses in this stage' },
   'journey.continue': { es: 'Continuar', he: 'להמשיך', en: 'Continue' },
@@ -41,11 +41,16 @@ const STRINGS: Record<string, L10n> = {
     he: 'מחושב לפי הקצב הנוכחי. מתקדמים מהר יותר? מגיעים מוקדם יותר 🚀',
     en: 'Based on your current pace. Go faster and you arrive sooner 🚀',
   },
+  'journey.planHintDefault': {
+    es: 'Estimado para unas 3 horas de estudio por semana. Cada uno a su ritmo: cuando empieces a avanzar, el plan se ajusta a vos.',
+    he: 'הערכה לפי כ-3 שעות לימוד בשבוע. כל אחד בקצב שלו: ברגע שמתחילים להתקדם, התוכנית מתאימה את עצמה אליך.',
+    en: 'Estimated for about 3 hours of study a week. Everyone has their own pace: once you start, the plan adapts to you.',
+  },
   'journey.extras': { es: 'Siempre disponible', he: 'תמיד פתוח', en: 'Always available' },
   'journey.extrasHint': {
-    es: 'Complementos para cualquier etapa: vivos, cortitos y práctica con otros alumnos.',
-    he: 'תוספות לכל שלב: לייבים, סרטונים קצרים ותרגול עם תלמידים אחרים.',
-    en: 'Extras for any stage: live classes, shorts and practice with others.',
+    es: 'Ampliá tus posibilidades de estar en tema en diversas circunstancias.',
+    he: 'מרחיבים את האפשרות להיות בעניינים במגוון מצבים.',
+    en: 'Broaden your ability to keep up in all kinds of situations.',
   },
   'journey.placementCta': {
     es: '¿Por dónde empiezo? Responde 7 preguntas rápidas y te mostramos tu punto de partida.',

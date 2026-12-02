@@ -13,11 +13,15 @@ export const PALETTES: { id: PaletteId; name: string; swatch: string[] }[] = [
   { id: 'original', name: 'Actual', swatch: ['#C4582A', '#9800E5', '#C4582A', '#FBF4DE'] },
 ];
 
-/** Palette shown by default in Portal 2.0 (until a final one is chosen). */
-export const DEFAULT_PALETTE: PaletteId = 'sol';
+/** The Portal 2.0 palette — chosen by Romina (2026-12-02). */
+export const DEFAULT_PALETTE: PaletteId = 'atardecer';
 
-/** Demo-only floating picker so the team can compare palettes live. */
-export const PALETTE_PICKER_ENABLED = true;
+/**
+ * Demo-only floating picker so the team could compare palettes live.
+ * Off now that Atardecer is chosen; while off, any palette saved in the
+ * browser during the demo is ignored.
+ */
+export const PALETTE_PICKER_ENABLED = false;
 
 const STORAGE_KEY = 'portal2:palette';
 
@@ -34,6 +38,7 @@ const TENANT_INLINE_VARS = [
 ];
 
 export function getActivePalette(): PaletteId {
+  if (!PALETTE_PICKER_ENABLED) return DEFAULT_PALETTE;
   try {
     const saved = localStorage.getItem(STORAGE_KEY) as PaletteId | null;
     if (saved && PALETTES.some((p) => p.id === saved)) return saved;

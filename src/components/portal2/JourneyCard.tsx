@@ -74,6 +74,7 @@ export function JourneyCard() {
                   <div className="min-w-0">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{tr('journey.continue')}</p>
                     <p className="text-sm font-semibold leading-tight line-clamp-2 group-hover:text-primary">{nextCourse.title}</p>
+                    {nextCourse.subtitle && <p className="text-xs text-muted-foreground">{nextCourse.subtitle}</p>}
                   </div>
                 </Link>
               )}
