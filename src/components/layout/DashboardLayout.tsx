@@ -132,7 +132,6 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   // routing them into pages they shouldn't see.
   // Portal 2.0: "Mi camino" (the stage map) replaces the AI learning path.
   const navItems: { icon: typeof Home; label: string; path: string; badge?: number; tour?: string }[] = [
-    { icon: Home, label: t('nav.dashboard'), path: '/dashboard' },
     { icon: MapIcon, label: p2('nav.journey'), path: '/mi-camino', tour: 'nav-journey' },
     { icon: BookOpen, label: t('nav.courses'), path: '/courses', tour: 'nav-courses' },
     { icon: Video, label: t('nav.studyRooms'), path: '/study-rooms', tour: 'nav-rooms' },

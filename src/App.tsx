@@ -14,7 +14,6 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 
 // Eager load critical pages
 import Login from "./pages/Login";
-import Dashboard from "./pages/Dashboard";
 
 // Lazy load other pages
 const Courses = lazy(() => import("./pages/Courses"));
@@ -82,8 +81,10 @@ const App = () => (
                         the community pages. The denyLead prop on individual
                         Route guards routes them to /courses. */}
                     <Route element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
-                      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-                      <Route path="/dashboard" element={<ProtectedRoute denyLead><Dashboard /></ProtectedRoute>} />
+                      {/* Portal 2.0: "Mi camino" is the home page; the old dashboard
+                          is gone and its old links land on the map. */}
+                      <Route path="/" element={<Navigate to="/mi-camino" replace />} />
+                      <Route path="/dashboard" element={<Navigate to="/mi-camino" replace />} />
                       <Route path="/courses" element={<Courses />} />
                       <Route path="/courses/create" element={<ProtectedRoute requireAdmin>{<CreateCourse />}</ProtectedRoute>} />
                       <Route path="/courses/favorites" element={<ProtectedRoute denyLead><BookmarkedLessons /></ProtectedRoute>} />

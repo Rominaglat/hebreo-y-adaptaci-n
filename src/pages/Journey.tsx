@@ -11,6 +11,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { useJourney } from '@/hooks/useJourney';
 import { JourneyMap } from '@/components/portal2/JourneyMap';
+import { UpcomingLives } from '@/components/portal2/UpcomingLives';
+import GoalWidget from '@/components/GoalWidget';
 import { useP2 } from '@/lib/portal2/i18n';
 import { openPortal2Welcome } from '@/lib/portal2/events';
 import type { CourseProgress, StageProgress } from '@/lib/portal2/journey';
@@ -159,6 +161,7 @@ export default function Journey() {
   const name = viewing?.full_name || profile?.full_name || '';
   const initials = name.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
   const showPlacementCta = !viewing && !journey.hasAnyProgress;
+  const nextCourse = current?.courses.find((c) => c.pct < 100) ?? null;
 
   return (
     <div className="space-y-6 pb-10">
@@ -217,6 +220,14 @@ export default function Journey() {
               <h2 className="mt-2 text-3xl sm:text-4xl font-extrabold leading-tight">{tr('journey.allDone')}</h2>
             )}
             <p className="mt-2 opacity-90 max-w-xl">{tr('journey.subtitle')}</p>
+            {!viewing && nextCourse && (
+              <Button asChild size="lg" variant="secondary" className="mt-4 rounded-full bg-white text-foreground hover:bg-white/90 shadow-md max-w-full">
+                <Link to={`/courses/${nextCourse.id}`}>
+                  <span className="truncate">{tr(nextCourse.done > 0 ? 'journey.continue' : 'journey.start')}: {nextCourse.title}{nextCourse.subtitle ? ` · ${nextCourse.subtitle}` : ''}</span>
+                  <ArrowRight className="w-4 h-4 ms-1.5 shrink-0 rtl:rotate-180" />
+                </Link>
+              </Button>
+            )}
           </div>
           <div className="flex flex-wrap gap-3">
             <div className="rounded-2xl bg-white/15 backdrop-blur px-4 py-3 min-w-[150px]">
@@ -281,6 +292,14 @@ export default function Journey() {
           </Card>
         </div>
       </div>
+
+      {/* Next live classes + weekly goal (moved from the old dashboard) */}
+      {!viewing && (
+        <div className="grid lg:grid-cols-2 gap-6 items-start">
+          <UpcomingLives />
+          <GoalWidget />
+        </div>
+      )}
 
       {/* Extras */}
       {journey.extras.length > 0 && (
