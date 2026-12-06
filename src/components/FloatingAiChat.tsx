@@ -467,7 +467,7 @@ export function FloatingAiChat() {
             )}
 
             {/* Messages */}
-            <ScrollArea className="flex-1" dir="rtl">
+            <ScrollArea className="flex-1" dir="ltr">
               <div className="p-4 space-y-4 min-h-full">
                 {messages.length === 0 && !isLoading && (
                   <div className="flex flex-col items-center justify-center py-8 text-center">
@@ -595,7 +595,7 @@ export function FloatingAiChat() {
                   onKeyDown={handleKeyDown}
                   placeholder={t('aiChat.placeholder')}
                   className="flex-1 resize-none rounded-xl border bg-background px-4 py-2.5 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 transition-colors min-h-[42px] max-h-[120px] shadow-sm border-border/60 focus-visible:ring-primary/30 focus-visible:border-primary/50"
-                  dir="rtl"
+                  dir="auto"
                   rows={1}
                   disabled={isLoading}
                 />
@@ -785,8 +785,7 @@ function MessageBubble({
             ? "bg-gradient-to-br from-primary to-accent text-primary-foreground rounded-br-md"
             : "bg-muted/80 text-foreground border border-border/40 rounded-bl-md"
         )}
-        dir="rtl"
-        style={{ textAlign: 'right' }}
+        dir="ltr"
       >
         {isUser ? (
           <p className="whitespace-pre-wrap">{message.content}</p>
@@ -887,7 +886,7 @@ function MessageBubble({
 
       {/* Source tags */}
       {!isUser && displayedSources.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mt-1.5 max-w-[85%]" dir="rtl">
+        <div className="flex flex-wrap gap-1.5 mt-1.5 max-w-[85%]" dir="auto">
           {displayedSources.map((source: any, i: number) => (
             <Badge
               key={i}
