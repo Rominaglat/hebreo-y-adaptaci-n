@@ -60,6 +60,8 @@ const demoTenantSettings = {
   secondary_color: '#9800e5',
   background_color: '#FBF4DE',
   brand_name: 'Hebreo y Adaptación',
+  ai_assistant_name: 'Romina AI',
+  ai_assistant_avatar_url: 'https://gmepopxxvgcwiqlkpuwd.supabase.co/storage/v1/object/public/course-images/ai-assistants/00000000-0000-0000-0000-000000000000/assistant-00000000-0000-0000-0000-000000000000-1780232624318.png',
 };
 
 // Table → default row(s). Anything not listed resolves to an empty list / null.
