@@ -17,7 +17,7 @@ export default function Terms() {
         </header>
 
         <h1 className="text-2xl font-bold mb-1">Términos de Uso</h1>
-        <p className="text-sm text-muted-foreground mb-8">Última actualización: 25 de julio de 2026</p>
+        <p className="text-sm text-muted-foreground mb-8">Última actualización: 9 de diciembre de 2026</p>
 
         <div className="space-y-6 text-sm leading-relaxed">
           <section>
@@ -30,9 +30,48 @@ export default function Terms() {
           <section>
             <h2 className="text-base font-semibold text-primary mb-2">Acceso</h2>
             <p>
-              El acceso es personal y por invitación. Eres responsable de mantener la confidencialidad
+              El acceso es personal e intransferible. Eres responsable de mantener la confidencialidad
               de tus credenciales y de toda la actividad realizada desde tu cuenta. No compartas tu
               acceso con terceros.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-semibold text-primary mb-2">Suscripción y pagos</h2>
+            <ul className="list-disc ps-5 space-y-1">
+              <li>El acceso se ofrece mediante una suscripción mensual. El precio vigente se muestra en la página de pago antes de confirmar.</li>
+              <li>El primer cobro se realiza al suscribirte y luego se renueva automáticamente cada mes, en el mismo día del mes, hasta que la canceles.</li>
+              <li>Los pagos se procesan de forma segura a través de Cardcom, procesador de pagos autorizado en Israel. Nosotros no vemos ni guardamos los datos completos de tu tarjeta.</li>
+              <li>Después de cada cobro recibirás por correo electrónico el comprobante fiscal correspondiente.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-base font-semibold text-primary mb-2">Cancelación</h2>
+            <p>
+              Puedes cancelar tu suscripción en cualquier momento escribiéndonos por correo electrónico o
+              por WhatsApp. La cancelación entra en vigor dentro de los 3 días hábiles siguientes a tu
+              aviso y a partir de ese momento no se realizarán nuevos cobros. Conservarás el acceso hasta
+              el final del período que ya pagaste.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-semibold text-primary mb-2">Derecho de desistimiento</h2>
+            <p>
+              De acuerdo con la Ley de Protección al Consumidor de Israel, puedes cancelar la
+              contratación dentro de los 14 días posteriores al primer pago. En ese caso te
+              reembolsaremos el importe pagado, descontando la parte proporcional del servicio ya
+              utilizado y una comisión de cancelación de hasta el 5% del precio o 100 ₪, lo que sea menor.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-base font-semibold text-primary mb-2">Cambios de precio</h2>
+            <p>
+              Si el precio de la suscripción cambia, te avisaremos con anticipación. El nuevo precio solo
+              se aplicará a tu suscripción con tu consentimiento; si no estás de acuerdo, puedes cancelar
+              sin costo.
             </p>
           </section>
 

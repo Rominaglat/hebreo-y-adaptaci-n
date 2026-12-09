@@ -18,13 +18,13 @@ export default function Privacy() {
         </header>
 
         <h1 className="text-2xl font-bold mb-1">Política de Privacidad</h1>
-        <p className="text-sm text-muted-foreground mb-8">Última actualización: 25 de julio de 2026</p>
+        <p className="text-sm text-muted-foreground mb-8">Última actualización: 9 de diciembre de 2026</p>
 
         <div className="space-y-6 text-sm leading-relaxed">
           <section>
             <p>
               Esta plataforma («Hebreo y Adaptación», operada por Romina Glatstein) es un portal
-              educativo de acceso por invitación. Esta política explica qué datos tratamos, con qué
+              educativo por suscripción. Esta política explica qué datos tratamos, con qué
               finalidad y cuáles son tus derechos.
             </p>
           </section>
@@ -33,6 +33,7 @@ export default function Privacy() {
             <h2 className="text-base font-semibold text-primary mb-2">Datos que tratamos</h2>
             <ul className="list-disc ps-5 space-y-1">
               <li>Datos de cuenta: nombre y correo electrónico.</li>
+              <li>Datos de pago y facturación: nombre, correo, teléfono, número de documento de identidad, importe y fecha de cada cobro. Los datos de la tarjeta los recibe y procesa directamente Cardcom; nosotros no los vemos ni los guardamos.</li>
               <li>Actividad de aprendizaje: progreso, lecciones completadas y objetivos.</li>
               <li>Entregas de tareas: texto y, opcionalmente, grabaciones de voz que envías.</li>
               <li>Mensajes que escribes al asistente de inteligencia artificial de la plataforma.</li>
@@ -45,8 +46,8 @@ export default function Privacy() {
             <h2 className="text-base font-semibold text-primary mb-2">Finalidad</h2>
             <p>
               Usamos estos datos únicamente para prestar el servicio educativo: autenticar tu acceso,
-              mostrar tu progreso, permitir la entrega y revisión de tareas y comunicarnos contigo
-              sobre el curso. No vendemos tus datos ni los usamos con fines publicitarios.
+              mostrar tu progreso, permitir la entrega y revisión de tareas, gestionar tu suscripción y
+              tus pagos, emitir los comprobantes fiscales y comunicarnos contigo sobre el curso. No vendemos tus datos ni los usamos con fines publicitarios.
             </p>
           </section>
 
@@ -55,6 +56,7 @@ export default function Privacy() {
             <p>Nos apoyamos en proveedores que tratan datos por cuenta nuestra, cada uno limitado a su función:</p>
             <ul className="list-disc ps-5 space-y-1 mt-2">
               <li>Supabase — base de datos, autenticación y almacenamiento de archivos.</li>
+              <li>Cardcom — procesamiento de pagos con tarjeta, suscripciones mensuales y emisión de comprobantes fiscales.</li>
               <li>Resend — envío de correos electrónicos.</li>
               <li>Vercel y Cloudflare — alojamiento y red.</li>
               <li>
@@ -79,7 +81,8 @@ export default function Privacy() {
           <section>
             <h2 className="text-base font-semibold text-primary mb-2">Conservación y seguridad</h2>
             <p>
-              Conservamos tus datos mientras tu cuenta esté activa. Aplicamos control de acceso a nivel
+              Conservamos tus datos mientras tu cuenta esté activa. Los registros de pagos y los
+              comprobantes fiscales se conservan durante el plazo que exige la ley tributaria de Israel. Aplicamos control de acceso a nivel
               de fila, cifrado en tránsito (HTTPS) y buenas prácticas de seguridad para proteger tu
               información.
             </p>
