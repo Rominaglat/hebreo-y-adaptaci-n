@@ -24,6 +24,7 @@ import { PrivateLessonDialog } from '@/components/PrivateLessonDialog';
 import { PalettePicker } from '@/components/portal2/PalettePicker';
 import { Portal2Welcome } from '@/components/portal2/Portal2Welcome';
 import { GuidedTour } from '@/components/portal2/GuidedTour';
+import { LiveReminder } from '@/components/portal2/LiveReminder';
 import { HelpMenu } from '@/components/portal2/HelpMenu';
 import { useP2 } from '@/lib/portal2/i18n';
 import { useSmartNotifications } from '@/hooks/useSmartNotifications';
@@ -548,6 +549,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           {/* Portal 2.0 welcome + placement replaces the old interests flow */}
           <Portal2Welcome />
           <GuidedTour />
+          <LiveReminder enabled={!isAdmin && !isSuperAdmin && !isAdminInCurrentTenant} />
           <OnboardingChecklist />
           <AchievementToast />
           <CommandPalette />

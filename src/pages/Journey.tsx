@@ -221,7 +221,7 @@ export default function Journey() {
             )}
             <p className="mt-2 opacity-90 max-w-xl">{tr('journey.subtitle')}</p>
             {!viewing && nextCourse && (
-              <Button asChild size="lg" variant="secondary" className="mt-4 rounded-full bg-white text-foreground hover:bg-white/90 shadow-md max-w-full">
+              <Button asChild size="lg" variant="secondary" className="mt-4 rounded-full bg-white text-neutral-900 hover:bg-white/90 hover:text-neutral-900 shadow-md max-w-full">
                 <Link to={`/courses/${nextCourse.id}`}>
                   <span className="truncate">{tr(nextCourse.done > 0 ? 'journey.continue' : 'journey.start')}: {nextCourse.title}{nextCourse.subtitle ? ` · ${nextCourse.subtitle}` : ''}</span>
                   <ArrowRight className="w-4 h-4 ms-1.5 shrink-0 rtl:rotate-180" />
