@@ -39,12 +39,18 @@ export function LiveReminder({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     if (!enabled || !user || !journey || sessionStorage.getItem(key)) return;
     let cancelled = false;
+    let timer: number | undefined;
     fetchWelcomeSeen(user.id).then((seen) => {
       if (cancelled || !seen) return;
-      sessionStorage.setItem(key, '1');
-      window.setTimeout(() => !cancelled && setOpen(true), 1200);
+      // Mark as shown only when it actually opens: if the effect re-runs
+      // during the delay (journey reloads), the next run schedules it again.
+      timer = window.setTimeout(() => {
+        if (cancelled) return;
+        sessionStorage.setItem(key, '1');
+        setOpen(true);
+      }, 1200);
     });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, [enabled, user, journey, key]);
 
   if (!journey) return null;
