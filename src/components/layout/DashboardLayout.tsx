@@ -1,7 +1,7 @@
 import { ReactNode, Suspense, useState, useEffect } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Home, BookOpen, Video, Calendar, User, LogOut, Menu, X, Bell, Settings, Megaphone, UserPlus, Sun, Moon, CheckCheck, Gift, UsersRound, GraduationCap, Search, Lock, ClipboardCheck, MessageSquareHeart } from 'lucide-react';
+import { Map as MapIcon, Home, BookOpen, Video, Calendar, User, LogOut, Menu, X, Bell, Settings, Megaphone, UserPlus, Sun, Moon, CheckCheck, Gift, UsersRound, Search, Lock, ClipboardCheck, MessageSquareHeart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -17,11 +17,16 @@ import { LanguageSelector } from '@/components/LanguageSelector';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import { FloatingAiChat } from '@/components/FloatingAiChat';
-import { OnboardingFlow } from '@/components/OnboardingFlow';
 import { OnboardingChecklist } from '@/components/OnboardingChecklist';
 import { AchievementToast } from '@/components/AchievementBadge';
 import { CommandPalette } from '@/components/CommandPalette';
 import { PrivateLessonDialog } from '@/components/PrivateLessonDialog';
+import { PalettePicker } from '@/components/portal2/PalettePicker';
+import { Portal2Welcome } from '@/components/portal2/Portal2Welcome';
+import { GuidedTour } from '@/components/portal2/GuidedTour';
+import { LiveReminder } from '@/components/portal2/LiveReminder';
+import { HelpMenu } from '@/components/portal2/HelpMenu';
+import { useP2 } from '@/lib/portal2/i18n';
 import { useSmartNotifications } from '@/hooks/useSmartNotifications';
 import { format } from 'date-fns';
 import { he, enUS, es } from 'date-fns/locale';
@@ -62,10 +67,18 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { profile, role, signOut, isAdmin, isSuperAdmin, isInstructor, isLead, tenantRole, tenantProfile } = useAuth();
   const { currentTenant, tenantSettings, loading: tenantsLoading, settingsLoading } = useTenant();
   const { t, language } = useLanguage();
+  const { tr: p2 } = useP2();
   const { settings, theme, setTheme } = usePlatform();
 
   useEffect(() => {
     fetchAnnouncements();
+  }, []);
+
+  // Portal 2.0 guided tour opens/closes the mobile sidebar.
+  useEffect(() => {
+    const onSidebar = (e: Event) => setSidebarOpen(Boolean((e as CustomEvent<boolean>).detail));
+    window.addEventListener('portal2:sidebar', onSidebar);
+    return () => window.removeEventListener('portal2:sidebar', onSidebar);
   }, []);
 
   // SEC — idle session timeout. 8 hours for everyone.
@@ -118,12 +131,12 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   // muted) so the surface area of the platform is visible to them as a
   // "what you'll unlock when you upgrade" tease — without actually
   // routing them into pages they shouldn't see.
-  const navItems: { icon: typeof Home; label: string; path: string; badge?: number }[] = [
-    { icon: Home, label: t('nav.dashboard'), path: '/dashboard' },
-    { icon: BookOpen, label: t('nav.courses'), path: '/courses' },
-    { icon: GraduationCap, label: t('nav.learningPath'), path: '/learning-path' },
-    { icon: Video, label: t('nav.studyRooms'), path: '/study-rooms' },
-    { icon: Calendar, label: t('nav.calendar'), path: '/calendar' },
+  // Portal 2.0: "Mi camino" (the stage map) replaces the AI learning path.
+  const navItems: { icon: typeof Home; label: string; path: string; badge?: number; tour?: string }[] = [
+    { icon: MapIcon, label: p2('nav.journey'), path: '/mi-camino', tour: 'nav-journey' },
+    { icon: BookOpen, label: t('nav.courses'), path: '/courses', tour: 'nav-courses' },
+    { icon: Video, label: t('nav.studyRooms'), path: '/study-rooms', tour: 'nav-rooms' },
+    { icon: Calendar, label: t('nav.calendar'), path: '/calendar', tour: 'nav-calendar' },
     { icon: Megaphone, label: t('nav.announcements'), path: '/announcements' },
     { icon: Gift, label: t('nav.communityBenefits'), path: '/community-benefits' },
     { icon: UsersRound, label: t('nav.communityMembers'), path: '/community-members' },
@@ -169,6 +182,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const getCurrentPageLabel = () => {
     const pathLabels: Record<string, string> = {
       '/dashboard': t('nav.dashboard'),
+      '/mi-camino': p2('nav.journey'),
       '/courses': t('nav.courses'),
       '/study-rooms': t('nav.studyRooms'),
       '/calendar': t('nav.calendar'),
@@ -275,6 +289,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                 <Link
                   key={item.path}
                   to={item.path}
+                  data-tour={'tour' in item ? item.tour : undefined}
                   onClick={() => setSidebarOpen(false)}
                   className={cn(
                     "group relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200",
@@ -332,6 +347,8 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Portal 2.0 — always-visible help (guide, video, map) */}
+            {!isLead && <HelpMenu />}
             {/* Request a paid 1:1 private lesson — sits next to the search */}
             <PrivateLessonDialog />
             {/* ⌘K hint button — desktop only */}
@@ -525,10 +542,14 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       {/* Leads don't get the AI bot, the onboarding flows, the journey
           checklist, or the achievements toast. They also lose the command
           palette since most of its routes are off-limits. */}
+      {(isAdmin || isSuperAdmin) && <PalettePicker />}
       {!isLead && (
         <>
           <FloatingAiChat />
-          <OnboardingFlow />
+          {/* Portal 2.0 welcome + placement replaces the old interests flow */}
+          <Portal2Welcome />
+          <GuidedTour />
+          <LiveReminder enabled={!isAdmin && !isSuperAdmin && !isAdminInCurrentTenant} />
           <OnboardingChecklist />
           <AchievementToast />
           <CommandPalette />

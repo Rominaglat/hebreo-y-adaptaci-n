@@ -14,7 +14,6 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 
 // Eager load critical pages
 import Login from "./pages/Login";
-import Dashboard from "./pages/Dashboard";
 
 // Lazy load other pages
 const Courses = lazy(() => import("./pages/Courses"));
@@ -36,6 +35,7 @@ const SatisfactionSurvey = lazy(() => import("./pages/SatisfactionSurvey"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const InstallApp = lazy(() => import("./pages/InstallApp"));
 const LearningPath = lazy(() => import("./pages/LearningPath"));
+const Journey = lazy(() => import("./pages/Journey"));
 const SecuritySettings = lazy(() => import("./pages/SecuritySettings"));
 const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
 const Privacy = lazy(() => import("./pages/Privacy"));
@@ -81,8 +81,10 @@ const App = () => (
                         the community pages. The denyLead prop on individual
                         Route guards routes them to /courses. */}
                     <Route element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
-                      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-                      <Route path="/dashboard" element={<ProtectedRoute denyLead><Dashboard /></ProtectedRoute>} />
+                      {/* Portal 2.0: "Mi camino" is the home page; the old dashboard
+                          is gone and its old links land on the map. */}
+                      <Route path="/" element={<Navigate to="/mi-camino" replace />} />
+                      <Route path="/dashboard" element={<Navigate to="/mi-camino" replace />} />
                       <Route path="/courses" element={<Courses />} />
                       <Route path="/courses/create" element={<ProtectedRoute requireAdmin>{<CreateCourse />}</ProtectedRoute>} />
                       <Route path="/courses/favorites" element={<ProtectedRoute denyLead><BookmarkedLessons /></ProtectedRoute>} />
@@ -98,6 +100,8 @@ const App = () => (
                       <Route path="/settings/security" element={<SecuritySettings />} />
                       <Route path="/install" element={<InstallApp />} />
                       <Route path="/learning-path" element={<ProtectedRoute denyLead><LearningPath /></ProtectedRoute>} />
+                      {/* Portal 2.0 — the learning map */}
+                      <Route path="/mi-camino" element={<ProtectedRoute denyLead><Journey /></ProtectedRoute>} />
                       {/* Monthly satisfaction survey — deliberately NOT in the nav;
                           reachable only through the link the admins send out. */}
                       <Route path="/encuesta" element={<ProtectedRoute denyLead><SatisfactionSurvey /></ProtectedRoute>} />

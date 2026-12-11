@@ -260,9 +260,11 @@ body {
   .chat-prose-rtl blockquote,
   .chat-prose-rtl ul,
   .chat-prose-rtl ol {
-    direction: rtl;
-    text-align: right;
-    unicode-bidi: embed;
+    /* Romina's students read Spanish: lines run left-to-right and the
+       Hebrew words inside them still read right-to-left on their own. */
+    direction: ltr;
+    text-align: left;
+    unicode-bidi: isolate;
   }
 
   .chat-prose-rtl pre,

@@ -50,7 +50,7 @@ export function CommandPalette() {
   const [members, setMembers] = useState<SearchedMember[]>([]);
   const navigate = useNavigate();
   const { signOut, isAdmin, isSuperAdmin } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { currentTenant } = useTenant();
   const { theme, setTheme } = usePlatform();
 
@@ -106,7 +106,7 @@ export function CommandPalette() {
       ];
     }
     return [
-      { icon: Home, label: t('nav.dashboard'), path: '/dashboard' },
+      { icon: Home, label: language === 'he' ? 'המסלול שלי' : language === 'en' ? 'My path' : 'Mi camino', path: '/mi-camino' },
       { icon: BookOpen, label: t('nav.courses'), path: '/courses' },
       { icon: Bookmark, label: t('courseDetail.favorites'), path: '/courses/favorites' },
       { icon: Video, label: t('nav.studyRooms'), path: '/study-rooms' },

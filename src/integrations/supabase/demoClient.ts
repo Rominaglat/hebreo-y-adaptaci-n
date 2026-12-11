@@ -54,9 +54,14 @@ const demoProfile = {
   join_date: new Date().toISOString(),
 };
 
+// Mirrors the live tenant_settings colours so demo mode looks like production.
 const demoTenantSettings = {
   primary_color: '#C4582A',
+  secondary_color: '#9800e5',
+  background_color: '#FBF4DE',
   brand_name: 'Hebreo y Adaptación',
+  ai_assistant_name: 'Romina AI',
+  ai_assistant_avatar_url: 'https://gmepopxxvgcwiqlkpuwd.supabase.co/storage/v1/object/public/course-images/ai-assistants/00000000-0000-0000-0000-000000000000/assistant-00000000-0000-0000-0000-000000000000-1780232624318.png',
 };
 
 // Table → default row(s). Anything not listed resolves to an empty list / null.
@@ -65,6 +70,18 @@ const TABLE_DATA: Record<string, unknown> = {
   user_roles: [{ user_id: DEMO_USER.id, role: DEMO_USER.role }],
   tenant_settings: demoTenantSettings,
 };
+
+// Optional local seed (public/demo-seed.json — git-ignored, generated from the
+// real course structure) so pages like the learning map have content.
+const seedReady: Promise<void> =
+  typeof window === 'undefined'
+    ? Promise.resolve()
+    : fetch('/demo-seed.json')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((seed: Record<string, unknown> | null) => {
+          if (seed) Object.assign(TABLE_DATA, seed);
+        })
+        .catch(() => undefined);
 
 function dataFor(table: string, mode: 'single' | 'many') {
   const seed = TABLE_DATA[table];
@@ -80,7 +97,7 @@ function dataFor(table: string, mode: 'single' | 'many') {
 function makeQuery(table: string) {
   let mode: 'single' | 'many' = 'many';
 
-  const result = () => ({ data: dataFor(table, mode), error: null, count: null });
+  const result = () => seedReady.then(() => ({ data: dataFor(table, mode), error: null, count: null }));
 
   const builder: Record<string, unknown> = {
     select: () => builder,
@@ -110,16 +127,16 @@ function makeQuery(table: string) {
     returns: () => builder,
     single: () => {
       mode = 'single';
-      return Promise.resolve(result());
+      return result();
     },
     maybeSingle: () => {
       mode = 'single';
-      return Promise.resolve(result());
+      return result();
     },
     then: (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
-      Promise.resolve(result()).then(resolve, reject),
-    catch: (reject: (e: unknown) => unknown) => Promise.resolve(result()).catch(reject),
-    finally: (cb: () => void) => Promise.resolve(result()).finally(cb),
+      result().then(resolve, reject),
+    catch: (reject: (e: unknown) => unknown) => result().catch(reject),
+    finally: (cb: () => void) => result().finally(cb),
   };
 
   return builder;
@@ -176,6 +193,11 @@ export const demoSupabase = {
     },
     onAuthStateChange(cb: AuthListener) {
       listeners.push(cb);
+      // Like the real client: report the stored session once on subscribe,
+      // so a page reload keeps the demo user signed in.
+      setTimeout(() => {
+        try { cb('INITIAL_SESSION', loadSession()); } catch { /* ignore */ }
+      }, 0);
       return {
         data: {
           subscription: {
@@ -196,7 +218,10 @@ export const demoSupabase = {
   from(table: string) {
     return makeQuery(table);
   },
-  rpc(_fn: string, _args?: unknown) {
+  rpc(fn: string, _args?: unknown) {
+    if (fn === 'get_tenant_branding') {
+      return Promise.resolve({ data: [{ ...demoTenantSettings, accent_color: null, foreground_color: null, logo_url: null, custom_css: null }], error: null });
+    }
     return Promise.resolve({ data: null, error: null });
   },
   functions: {
