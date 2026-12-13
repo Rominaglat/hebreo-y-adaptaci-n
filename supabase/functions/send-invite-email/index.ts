@@ -388,7 +388,7 @@ serve(async (req) => {
     const resendPayload: Record<string, unknown> = {
       from: FROM_EMAIL,
       to: [email],
-      subject: `הצטרפת ל-${tenantName} — הגדרת סיסמה והכניסה לפורטל`,
+      subject: "Te damos la bienvenida a Hebreo y Adaptación: configura tu contraseña",
       html,
       text,
     };
