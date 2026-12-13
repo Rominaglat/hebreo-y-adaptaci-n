@@ -3,7 +3,8 @@
 // Called by Make, which forwards both Cardcom webhooks untouched:
 //   POST kind=purchase|recurring&<Cardcom fields> (form-encoded), or
 //   POST { "kind": ..., "payload": { ...Cardcom fields } }
-//   X-API-Key: the same key Make already uses for external-api
+//   X-API-Key: the same key Make already uses for external-api. Standing-order
+//   events may instead be verified by the Secret field Cardcom puts in them.
 //
 // Accounts are created through external-api users.create, so the invite mail,
 // the staff guard and the enrollment sync stay in one place.
@@ -121,11 +122,6 @@ serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const db = createClient(SUPABASE_URL, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-  const apiKey = req.headers.get("X-API-Key") ?? "";
-  const { data: settings, error: settingsErr } = await db.from("tenant_settings").select("api_key").limit(1).maybeSingle();
-  if (settingsErr) return json({ error: "unavailable" }, 503);
-  if (!apiKey || !settings?.api_key || settings.api_key !== apiKey) return json({ error: "unauthorized" }, 401);
-
   // Make sends form fields (it escapes names with quotes safely); JSON also works.
   const raw = await req.text();
   let kind: unknown, payload: Record<string, unknown> | undefined;
@@ -139,6 +135,16 @@ serve(async (req) => {
   if ((kind !== "purchase" && kind !== "recurring") || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     return json({ error: "invalid_body" }, 400);
   }
+
+  const { data: settings, error: settingsErr } = await db.from("tenant_settings").select("api_key").limit(1).maybeSingle();
+  if (settingsErr || !settings?.api_key) return json({ error: "unavailable" }, 503);
+  const apiKey: string = settings.api_key;
+  // Standing-order events carry the terminal's shared secret, so Make needs no key
+  // for them. Purchases open accounts and always need the API key.
+  const secret = Deno.env.get("CARDCOM_WEBHOOK_SECRET");
+  const trusted = req.headers.get("X-API-Key") === apiKey
+    || (kind === "recurring" && !!secret && field(payload, "Secret") === secret);
+  if (!trusted) return json({ error: "unauthorized" }, 401);
 
   // Claim before doing anything, so two deliveries of one payment cannot both run.
   const key = await dedupeKey(kind, payload);
