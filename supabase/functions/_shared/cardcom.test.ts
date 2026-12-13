@@ -1,0 +1,158 @@
+import { describe, it, expect, vi } from 'vitest';
+import {
+  addMonths, amountOf, dateOf, decideRecurring, noticeDue, parsePurchase, planForAmount, safePayload, semesterEnd, type Subscription,
+} from './cardcom.ts';
+import { processPurchase, processRecurring, type Deps } from './cardcom-process.ts';
+import { priceNoticeEmail, purchaseEmail } from './cardcom-emails.ts';
+
+const NOW = new Date('2026-12-13T10:00:00Z');
+const day = (n: number) => new Date(NOW.getTime() + n * 86_400_000);
+const purchase = (over = {}) => ({
+  responsecode: '0', internaldealnumber: '555', UserEmail: 'Ana@Mail.com', intTo: 'Ana Pérez', InvMobile: '050-1234567',
+  suminfull: '1485', ProdName: 'Comunidad VIP 2.0 · 6 meses', RecurringOrderID: '20001', RecurringAccountID: '1001',
+  Token: 'tok', CardOwnerID: '123', ...over,
+});
+const sub = (over: Partial<Subscription> = {}): Subscription => ({
+  id: 's1', user_id: 'u1', plan: 'semestral', status: 'active', started_at: NOW.toISOString(),
+  promo_ends_at: addMonths(NOW, 6).toISOString(), next_bill_at: null, charges_made: 0, ...over,
+});
+const deps = (over: Partial<Deps> = {}): Deps => ({
+  now: NOW, siteUrl: 'https://app.test',
+  findByEmail: vi.fn(async () => null), findByPhone: vi.fn(async () => null), currentLimit: vi.fn(async () => null),
+  grantAccess: vi.fn(async () => ({ userId: 'u1', isNew: true })), saveSubscription: vi.fn(async () => {}),
+  findSubscription: vi.fn(async () => null), updateSubscription: vi.fn(async () => {}),
+  setAccessLimit: vi.fn(async () => {}), sendMail: vi.fn(async () => {}), ...over,
+});
+
+describe('parsing', () => {
+  it('reads amounts and both date formats, and refuses to guess', () => {
+    expect(amountOf('1,485.00')).toBe(1485);
+    expect(amountOf('abc')).toBeNull();
+    expect(dateOf('13/06/2027')?.toISOString()).toBe('2027-06-13T12:00:00.000Z');
+    expect(dateOf('2027-06-13T00:00:00')).not.toBeNull();
+    expect(dateOf('31/02/2027')).toBeNull();
+    expect(dateOf('soon')).toBeNull();
+  });
+  it('tells the pages apart by amount', () => {
+    expect([234, 244, 297, 1485].map((a) => planForAmount(a)?.id)).toEqual(['mensual_234', 'mensual_244', 'mensual_297', 'semestral']);
+    expect(planForAmount(30)).toBeNull();
+  });
+  it('a missing response code is not an approval', () => {
+    expect(parsePurchase(purchase({ responsecode: '' })).approved).toBe(false);
+    expect(parsePurchase(purchase({ responsecode: '33' })).approved).toBe(false);
+  });
+  it('never stores the card token or the ID number', () => {
+    const kept = safePayload(purchase({ Secret: 'x' }));
+    for (const k of ['Token', 'CardOwnerID', 'Secret']) expect(kept).not.toHaveProperty(k);
+    expect(kept).toHaveProperty('UserEmail');
+  });
+  it('clamps month ends', () => {
+    expect(addMonths(new Date('2026-08-31T10:00:00Z'), 6).toISOString()).toBe('2027-02-28T10:00:00.000Z');
+  });
+});
+
+describe('purchase', () => {
+  it('semester: opens six months plus a week and confirms by mail', async () => {
+    const d = deps();
+    expect(await processPurchase(purchase(), d)).toMatchObject({ status: 'done', plan: 'semestral' });
+    const hours = (addMonths(NOW, 6).getTime() - NOW.getTime()) / 3_600_000 + 7 * 24;
+    expect(d.grantAccess).toHaveBeenCalledWith({ email: 'ana@mail.com', fullName: 'Ana Pérez', phone: '050-1234567', accessHours: hours });
+    expect(d.saveSubscription).toHaveBeenCalledWith(expect.objectContaining({ plan: 'semestral', recurring_id: '20001', promo_ends_at: addMonths(NOW, 6).toISOString() }));
+    expect(d.sendMail).toHaveBeenCalledTimes(1);
+  });
+  it('monthly: opens without a limit', async () => {
+    const d = deps();
+    await processPurchase(purchase({ suminfull: '297' }), d);
+    expect(d.grantAccess).toHaveBeenCalledWith(expect.objectContaining({ accessHours: null }));
+  });
+  it('an early renewal adds to the remaining days', () => {
+    const paidUntil = day(20);
+    const limit = new Date(paidUntil.getTime() + 7 * 86_400_000);
+    expect(semesterEnd(NOW, limit)).toEqual(addMonths(paidUntil, 6));
+    expect(semesterEnd(NOW, day(-5))).toEqual(addMonths(NOW, 6));
+  });
+  it('uses the existing account when the phone matches, instead of a second one', async () => {
+    const d = deps({
+      findByPhone: vi.fn(async () => ({ id: 'old', email: 'viejo@mail.com', full_name: 'Ana P', phone: '0501234567' })),
+      grantAccess: vi.fn(async () => ({ userId: 'old', isNew: false })),
+    });
+    expect((await processPurchase(purchase({ suminfull: '244' }), d)).note).toBe('matched_by_phone');
+    expect(d.grantAccess).toHaveBeenCalledWith(expect.objectContaining({ email: 'viejo@mail.com', fullName: 'Ana P' }));
+    const [to, mail] = (d.sendMail as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(to).toBe('ana@mail.com');
+    expect(mail.text).toContain('viejo@mail.com');
+  });
+  it.each([
+    ['declined', { responsecode: '33' }, 'ignored'],
+    ['a 30 ₪ test', { suminfull: '30' }, 'needs_attention'],
+    ['no email', { UserEmail: '' }, 'needs_attention'],
+  ])('%s: no access is opened', async (_n, over, status) => {
+    const d = deps();
+    expect((await processPurchase(purchase(over), d)).status).toBe(status);
+    expect(d.grantAccess).not.toHaveBeenCalled();
+    expect(d.sendMail).not.toHaveBeenCalled();
+  });
+  it('flags, but does not fail, when the mail fails or the order id is missing', async () => {
+    expect(await processPurchase(purchase(), deps({ sendMail: vi.fn(async () => { throw new Error('x'); }) })))
+      .toMatchObject({ status: 'needs_attention', note: 'access_open_but_confirmation_email_failed' });
+    expect(await processPurchase(purchase({ RecurringOrderID: '' }), deps()))
+      .toMatchObject({ status: 'needs_attention', note: 'access_open_but_no_recurring_order' });
+  });
+});
+
+describe('standing order changes', () => {
+  const change = (over = {}) => ({ recurringId: '20001', accountId: '1001', active: true as boolean | null, nextBillAt: null as Date | null, chargesMade: null as number | null, ...over });
+  it('cancelling keeps what was already paid for', () => {
+    expect(decideRecurring(sub(), change({ active: false, nextBillAt: day(3) }), NOW).accessUntil).toEqual(addMonths(NOW, 6));
+    expect(decideRecurring(sub({ plan: 'mensual_297', promo_ends_at: null }), change({ active: false, nextBillAt: day(12) }), NOW).accessUntil).toEqual(day(12));
+  });
+  it('cancelling with no known date closes nothing and asks a person', () => {
+    const r = decideRecurring(sub({ plan: 'mensual_244', promo_ends_at: null }), change({ active: false }), NOW);
+    expect(r.accessUntil).toBeUndefined();
+    expect(r.attention).toBe('cancelled_without_end_date');
+  });
+  it('the first 297 charge after the promo removes the limit, even with no baseline', () => {
+    const ending = { promo_ends_at: day(-1).toISOString() };
+    expect(decideRecurring(sub(ending), change({ chargesMade: 1 }), NOW).accessUntil).toBeNull();
+    expect(decideRecurring(sub({ ...ending, charges_made: null }), change({ chargesMade: 1 }), NOW).accessUntil).toBeNull();
+  });
+  it('an update without a new charge leaves access alone', () => {
+    expect(decideRecurring(sub({ promo_ends_at: day(-1).toISOString(), charges_made: 1 }), change({ chargesMade: 1 }), NOW).accessUntil).toBeUndefined();
+    expect(decideRecurring(sub(), change({ active: null }), NOW)).toEqual({ patch: {} });
+  });
+  it('a repeated cancellation does nothing more', () => {
+    expect(decideRecurring(sub({ status: 'cancelled' }), change({ active: false }), NOW).accessUntil).toBeUndefined();
+  });
+  it('an unknown order is only raised when it was cancelled', async () => {
+    expect((await processRecurring({ RecurringId: '9', IsActive: 'True' }, deps())).status).toBe('ignored');
+    expect((await processRecurring({ RecurringId: '9', IsActive: 'False' }, deps())).status).toBe('needs_attention');
+  });
+  it('applies a cancellation to the student', async () => {
+    const d = deps({ findSubscription: vi.fn(async () => sub({ plan: 'mensual_297', promo_ends_at: null })) });
+    expect(await processRecurring({ RecurringId: '20001', IsActive: 'False', NextDateToBill: '01/01/2027' }, d)).toMatchObject({ status: 'done', note: 'cancelled' });
+    expect(d.setAccessLimit).toHaveBeenCalledWith('u1', new Date('2027-01-01T12:00:00Z'));
+  });
+});
+
+describe('price notices', () => {
+  const n = (days: number, over = {}) => noticeDue({ plan: 'semestral', status: 'active', promo_ends_at: day(days).toISOString(), notice_45d_at: null, notice_21d_at: null, ...over }, NOW);
+  it('fires inside the legal windows only, once each', () => {
+    expect([60, 46, 45, 31, 30, 22, 21, 1, -1].map((x) => n(x))).toEqual(
+      [null, null, 'price_change_45d', 'price_change_45d', null, null, 'price_change_21d', 'price_change_21d', null]);
+    expect(n(40, { notice_45d_at: 'x' })).toBeNull();
+    expect(n(40, { status: 'cancelled' })).toBeNull();
+  });
+});
+
+describe('mail', () => {
+  it('semester confirmation states the later price and its date', () => {
+    const m = purchaseEmail({ fullName: 'Ana <b>', plan: planForAmount(1485)!, isNewUser: true, portalEmail: 'a@b.com', promoEndsAt: addMonths(NOW, 6), siteUrl: 'https://app.test' });
+    expect(m.text).toContain('1.485 ₪ en 6 cuotas de 247,50 ₪');
+    expect(m.text).toContain('Desde el 13 de junio de 2027: 297 ₪ por mes');
+    expect(m.html).not.toContain('<b>');
+  });
+  it('monthly confirmation and the notice carry the right price', () => {
+    expect(purchaseEmail({ fullName: null, plan: planForAmount(244)!, isNewUser: false, portalEmail: 'a@b.com', promoEndsAt: null, siteUrl: 'https://app.test' }).text).toContain('244 ₪ por mes');
+    expect(priceNoticeEmail('price_change_45d', { fullName: 'Ana', promoEndsAt: addMonths(NOW, 6), monthlyAfter: 297, siteUrl: 'https://app.test' }).subject).toContain('13 de junio de 2027');
+  });
+});

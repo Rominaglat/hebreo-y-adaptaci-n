@@ -45,3 +45,9 @@ verify_jwt = false
 
 [functions.sync-subscriptions-sheet]
 verify_jwt = false
+
+[functions.cardcom-webhook]
+verify_jwt = false
+
+[functions.send-subscription-notices]
+verify_jwt = false
