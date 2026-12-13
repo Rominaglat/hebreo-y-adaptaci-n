@@ -2,12 +2,13 @@
 // flow is tested with fakes; cardcom-webhook/index.ts supplies the real ones.
 
 import {
-  DAY_MS, GRACE_DAYS, dateOf, decideRecurring, parsePurchase, parseRecurring, planForAmount, semesterEnd,
-  type Plan, type Subscription,
+  DAY_MS, GRACE_DAYS, dateOf, decideCharge, decideRecurring, parseCharge, parsePurchase, parseRecurring, planForAmount, semesterEnd,
+  type ChargeReport, type Plan, type Subscription,
 } from './cardcom.ts';
-import { purchaseEmail } from './cardcom-emails.ts';
+import { paymentFailedEmail, purchaseEmail } from './cardcom-emails.ts';
 import type { RenderedEmail } from './lifecycle-templates.ts';
 
+export interface StoredSubscription extends Subscription { payer_email: string; full_name: string | null }
 export interface PortalUser { id: string; email: string; full_name: string | null; phone: string | null }
 
 export interface Deps {
@@ -20,7 +21,7 @@ export interface Deps {
   /** users.create: makes the account (and sends the invite) or updates an existing one. */
   grantAccess(i: { email: string; fullName: string; phone: string | null; accessHours: number | null }): Promise<{ userId: string; isNew: boolean }>;
   saveSubscription(row: Record<string, unknown>): Promise<void>;
-  findSubscription(recurringId: string | null, accountId: string | null): Promise<Subscription | null>;
+  findSubscription(recurringId: string | null, accountId: string | null): Promise<StoredSubscription | null>;
   updateSubscription(id: string, patch: Record<string, unknown>): Promise<void>;
   setAccessLimit(userId: string, until: Date | null): Promise<void>;
   sendMail(to: string, mail: RenderedEmail): Promise<void>;
@@ -85,6 +86,8 @@ export async function processPurchase(raw: Record<string, unknown>, d: Deps): Pr
 }
 
 export async function processRecurring(raw: Record<string, unknown>, d: Deps): Promise<Outcome> {
+  const charge = parseCharge(raw);
+  if (charge) return processCharge(charge, d);
   const change = parseRecurring(raw);
   const sub = await d.findSubscription(change.recurringId, change.accountId);
   if (!sub) {
@@ -99,4 +102,28 @@ export async function processRecurring(raw: Record<string, unknown>, d: Deps): P
   if (Object.keys(decision.patch).length) await d.updateSubscription(sub.id, decision.patch);
   if (decision.attention) return { status: 'needs_attention', note: decision.attention };
   return { status: 'done', note: change.active === false ? 'cancelled' : 'updated', plan: sub.plan };
+}
+
+async function processCharge(charge: ChargeReport, d: Deps): Promise<Outcome> {
+  if (charge.result === 'pending') return { status: 'ignored', note: 'charge_pending' };
+  const sub = await d.findSubscription(charge.recurringId, charge.accountId);
+  if (!sub) {
+    return charge.result === 'failed'
+      ? { status: 'needs_attention', note: 'failed_charge_not_linked_to_a_student' }
+      : { status: 'ignored', note: 'unknown_order' };
+  }
+  const decision = decideCharge(sub, charge.result, d.now);
+  if (decision.accessUntil !== undefined && sub.user_id) await d.setAccessLimit(sub.user_id, decision.accessUntil);
+  if (Object.keys(decision.patch).length) await d.updateSubscription(sub.id, decision.patch);
+  if (!decision.firstFailure) return { status: 'done', note: charge.result === 'paid' ? 'charge_paid' : 'charge_failed_again', plan: sub.plan };
+
+  let note = 'charge_failed_student_notified';
+  try {
+    await d.sendMail(sub.payer_email, paymentFailedEmail({ fullName: sub.full_name, accessUntil: decision.accessUntil as Date }));
+  } catch (e) {
+    console.error('[cardcom] failed-charge email failed:', e);
+    note = 'charge_failed_student_not_notified';
+  }
+  // Always raised: Romina may want to call before the week is over.
+  return { status: 'needs_attention', note, plan: sub.plan };
 }

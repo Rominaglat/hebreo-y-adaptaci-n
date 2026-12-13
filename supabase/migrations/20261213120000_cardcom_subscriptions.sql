@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS public.cardcom_subscriptions (
   charges_made   integer,
   last_charge_at timestamptz,
   cancelled_at   timestamptz,
+  payment_failed_at timestamptz,
   notice_45d_at  timestamptz,
   notice_21d_at  timestamptz,
   created_at     timestamptz NOT NULL DEFAULT now(),

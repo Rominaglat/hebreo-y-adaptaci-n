@@ -3,7 +3,9 @@
 //
 // Two webhooks feed this (both arrive through Make, which forwards them as is):
 //   purchase   the payment page, once per successful checkout
-//   recurring  the standing order ("הוראת קבע"), on every change to it
+//   recurring  the standing order ("הוראת קבע"): RecordType=MasterRecurring on
+//              every change to the order, RecordType=DetailRecurring on every
+//              charge made or attempted against it
 //
 // Rule of thumb: when a payload is not understood, nobody gets or loses access.
 // The event is stored as needs_attention and a person is told.
@@ -76,7 +78,7 @@ export function addMonths(from: Date, months: number): Date {
 }
 
 // Never stored: the card token, the shared secret and national ID.
-const DROP = new Set(['token', 'secret', 'cardownerid', 'cardnumber', 'cvv', 'userip']);
+const DROP = new Set(['token', 'secret', 'cardownerid', 'cardnumber', 'cvv', 'userip', 'cardyear', 'cardmonth', 'lest4numbers']);
 export function safePayload(raw: Raw): Raw {
   return Object.fromEntries(Object.entries(raw).filter(([k]) => !DROP.has(k.toLowerCase())));
 }
@@ -136,6 +138,22 @@ export function semesterEnd(now: Date, currentLimit: Date | null): Date {
   return addMonths(start, SEMESTER_MONTHS);
 }
 
+/** One charge against a standing order. `pending` = still in Cardcom's queue. */
+export interface ChargeReport { recurringId: string | null; accountId: string | null; result: 'paid' | 'failed' | 'pending' }
+
+/** null when the payload is about the order itself and not about a charge. */
+export function parseCharge(raw: Raw): ChargeReport | null {
+  if (field(raw, 'RecordType')?.toLowerCase() !== 'detailrecurring') return null;
+  const status = field(raw, 'Status')?.toUpperCase() ?? '';
+  // "ResposeCode" is how Cardcom spells it.
+  const code = field(raw, 'ResposeCode', 'ResponseCode');
+  const declined = code !== null && Number(code) !== 0;
+  const result = status === 'SUCCESSFUL' || status === 'PAYBYOTHERE' ? 'paid'
+    : status === 'LOSTDEBT' || status === 'DEBTAUTOBILLING' || declined ? 'failed'
+    : 'pending';
+  return { recurringId: field(raw, 'RecurringId'), accountId: field(raw, 'AccountId'), result };
+}
+
 export interface Subscription {
   id: string;
   user_id: string | null;
@@ -145,6 +163,7 @@ export interface Subscription {
   promo_ends_at: string | null;
   next_bill_at: string | null;
   charges_made: number | null;
+  payment_failed_at: string | null;
 }
 
 export interface RecurringDecision {
@@ -186,6 +205,27 @@ export function decideRecurring(sub: Subscription, change: RecurringChange, now:
     return { patch, accessUntil: null };
   }
   return { patch };
+}
+
+/**
+ * A failed charge leaves a week to fix the card; Cardcom retries meanwhile. Only
+ * the first failure counts, so retries do not keep pushing the deadline.
+ */
+export function decideCharge(sub: Subscription, result: ChargeReport['result'], now: Date): RecurringDecision & { firstFailure?: boolean } {
+  if (result === 'pending' || sub.status === 'cancelled') return { patch: {} };
+  const promoEnd = dateOf(sub.promo_ends_at);
+  const inPromo = sub.plan === 'semestral' && promoEnd !== null && now.getTime() < promoEnd.getTime() - 3 * DAY_MS;
+  if (result === 'failed') {
+    if (sub.payment_failed_at || inPromo) return { patch: {} };
+    return {
+      patch: { payment_failed_at: now.toISOString() },
+      accessUntil: new Date(now.getTime() + GRACE_DAYS * DAY_MS),
+      firstFailure: true,
+    };
+  }
+  const patch: RecurringDecision['patch'] = { last_charge_at: now.toISOString(), payment_failed_at: null };
+  // Inside the six months the end date stands, whatever was charged.
+  return inPromo ? { patch } : { patch, accessUntil: null };
 }
 
 export type NoticeKind = 'price_change_45d' | 'price_change_21d';

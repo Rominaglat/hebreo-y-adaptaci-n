@@ -76,3 +76,15 @@ export function priceNoticeEmail(_kind: NoticeKind, i: { fullName: string | null
     [`Fin del precio promocional: ${date}.`, `Precio desde esa fecha: ${ils(i.monthlyAfter)} por mes.`, 'Puedes cancelar en cualquier momento, también después de esa fecha.'],
     { label: 'Entrar al portal', url: `${i.siteUrl}/login` });
 }
+
+export function paymentFailedEmail(i: { fullName: string | null; accessUntil: Date }): RenderedEmail {
+  const date = longDate(i.accessUntil);
+  return render('No pudimos cobrar tu suscripción', greet(i.fullName),
+    [
+      'Tu banco no aprobó el cobro de este mes de la Comunidad VIP.',
+      `Tu acceso sigue abierto hasta el ${date}. Volveremos a intentar el cobro con la misma tarjeta.`,
+      'Si cambiaste de tarjeta o quieres pagar de otra forma, escríbenos y lo resolvemos juntos.',
+    ],
+    [`Acceso abierto hasta el ${date}.`, 'Cuando el pago se apruebe, sigues sin interrupciones.'],
+    { label: 'Escribir por WhatsApp', url: WHATSAPP });
+}

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
-  addMonths, amountOf, dateOf, decideRecurring, noticeDue, parsePurchase, planForAmount, safePayload, semesterEnd, type Subscription,
+  addMonths, amountOf, dateOf, decideRecurring, noticeDue, parseCharge, parsePurchase, parseRecurring, planForAmount, safePayload, semesterEnd, type Subscription,
 } from './cardcom.ts';
 import { processPurchase, processRecurring, type Deps } from './cardcom-process.ts';
 import { priceNoticeEmail, purchaseEmail } from './cardcom-emails.ts';
@@ -14,8 +14,10 @@ const purchase = (over = {}) => ({
 });
 const sub = (over: Partial<Subscription> = {}): Subscription => ({
   id: 's1', user_id: 'u1', plan: 'semestral', status: 'active', started_at: NOW.toISOString(),
-  promo_ends_at: addMonths(NOW, 6).toISOString(), next_bill_at: null, charges_made: 0, ...over,
+  promo_ends_at: addMonths(NOW, 6).toISOString(), next_bill_at: null, charges_made: 0,
+  payment_failed_at: null, ...over,
 });
+const stored = (over: Partial<Subscription> = {}) => ({ ...sub(over), payer_email: 'ana@mail.com', full_name: 'Ana Pérez' });
 const deps = (over: Partial<Deps> = {}): Deps => ({
   now: NOW, siteUrl: 'https://app.test',
   findByEmail: vi.fn(async () => null), findByPhone: vi.fn(async () => null), currentLimit: vi.fn(async () => null),
@@ -128,9 +130,58 @@ describe('standing order changes', () => {
     expect((await processRecurring({ RecurringId: '9', IsActive: 'False' }, deps())).status).toBe('needs_attention');
   });
   it('applies a cancellation to the student', async () => {
-    const d = deps({ findSubscription: vi.fn(async () => sub({ plan: 'mensual_297', promo_ends_at: null })) });
+    const d = deps({ findSubscription: vi.fn(async () => stored({ plan: 'mensual_297', promo_ends_at: null })) });
     expect(await processRecurring({ RecurringId: '20001', IsActive: 'False', NextDateToBill: '01/01/2027' }, d)).toMatchObject({ status: 'done', note: 'cancelled' });
     expect(d.setAccessLimit).toHaveBeenCalledWith('u1', new Date('2027-01-01T12:00:00Z'));
+  });
+});
+
+describe('charges against the standing order', () => {
+  const charge = (over = {}) => ({ RecordType: 'DetailRecurring', RecurringId: '20001', AccountId: '1001', Status: 'SUCCESSFUL', ResposeCode: '0', ...over });
+  const failed = charge({ Status: 'PENDINGFORPROCESSING', ResposeCode: '33' });
+  const monthly = { plan: 'mensual_297' as const, promo_ends_at: null };
+  const withSub = (over: Partial<Subscription>, more: Partial<Deps> = {}) => deps({ findSubscription: vi.fn(async () => stored(over)), ...more });
+
+  it('reads the real order payload Cardcom sent on 2026-12-13', () => {
+    const real = { AccountId: '1001', RecurringId: '20001', RecordType: 'MasterRecurring', NextDateToBill: '13/01/2027 00/00', NumOfPaymentsAlreadyCharged: '1', IsActive: 'True' };
+    expect(parseCharge(real)).toBeNull();
+    expect(parseRecurring(real)).toEqual({ recurringId: '20001', accountId: '1001', active: true, nextBillAt: new Date('2027-01-13T12:00:00Z'), chargesMade: 1 });
+  });
+  it('first failure: a week of access, one mail to the student, one alert', async () => {
+    const d = withSub(monthly);
+    expect(await processRecurring(failed, d)).toMatchObject({ status: 'needs_attention', note: 'charge_failed_student_notified' });
+    expect(d.setAccessLimit).toHaveBeenCalledWith('u1', day(7));
+    expect(d.sendMail).toHaveBeenCalledTimes(1);
+  });
+  it('retries that fail again neither extend the week nor mail again', async () => {
+    const d = withSub({ ...monthly, payment_failed_at: day(-2).toISOString() });
+    expect((await processRecurring(failed, d)).note).toBe('charge_failed_again');
+    expect(d.setAccessLimit).not.toHaveBeenCalled();
+    expect(d.sendMail).not.toHaveBeenCalled();
+  });
+  it('a later success removes the limit', async () => {
+    const d = withSub({ ...monthly, payment_failed_at: day(-2).toISOString() });
+    await processRecurring(charge(), d);
+    expect(d.setAccessLimit).toHaveBeenCalledWith('u1', null);
+    expect(d.updateSubscription).toHaveBeenCalledWith('s1', expect.objectContaining({ payment_failed_at: null }));
+  });
+  it('a charge still waiting is not a failure', async () => {
+    const d = withSub(monthly);
+    expect((await processRecurring(charge({ Status: 'PENDINGFORPROCESSING', ResposeCode: '' }), d)).status).toBe('ignored');
+    expect(d.setAccessLimit).not.toHaveBeenCalled();
+  });
+  it('inside the six months the end date never moves', async () => {
+    for (const raw of [failed, charge()]) {
+      const d = withSub({});
+      await processRecurring(raw, d);
+      expect(d.setAccessLimit).not.toHaveBeenCalled();
+      expect(d.sendMail).not.toHaveBeenCalled();
+    }
+  });
+  it('a cancelled subscription is never reopened by a late charge report', async () => {
+    const d = withSub({ ...monthly, status: 'cancelled' });
+    await processRecurring(charge(), d);
+    expect(d.setAccessLimit).not.toHaveBeenCalled();
   });
 });
 

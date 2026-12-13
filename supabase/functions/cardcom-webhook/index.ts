@@ -1,7 +1,8 @@
 // cardcom-webhook — opens, extends and closes portal access from Cardcom events.
 //
 // Called by Make, which forwards both Cardcom webhooks untouched:
-//   POST { "kind": "purchase" | "recurring", "payload": { ...Cardcom fields } }
+//   POST kind=purchase|recurring&<Cardcom fields> (form-encoded), or
+//   POST { "kind": ..., "payload": { ...Cardcom fields } }
 //   X-API-Key: the same key Make already uses for external-api
 //
 // Accounts are created through external-api users.create, so the invite mail,
@@ -72,8 +73,9 @@ function realDeps(db: SupabaseClient, apiKey: string): Deps {
         body: JSON.stringify({
           action: "users.create",
           data: {
-            // Only used if the account is new; the student sets their own from the invite.
-            password: `${crypto.randomUUID().slice(0, 13)}Aa1`,
+            // Only used if the account is new. Same rule the Make scenario has always
+            // used, because the WhatsApp welcome message relies on it.
+            password: (phone ?? "").replace(/\D/g, "").length >= 6 ? phone!.replace(/\D/g, "") : crypto.randomUUID(),
             email, full_name: fullName, phone, role: "student", courses: "all",
             ...(accessHours ? { access_hours: accessHours } : {}),
           },
@@ -124,9 +126,16 @@ serve(async (req) => {
   if (settingsErr) return json({ error: "unavailable" }, 503);
   if (!apiKey || !settings?.api_key || settings.api_key !== apiKey) return json({ error: "unauthorized" }, 401);
 
-  const body = await req.json().catch(() => null);
-  const kind = body?.kind;
-  const payload = body?.payload;
+  // Make sends form fields (it escapes names with quotes safely); JSON also works.
+  const raw = await req.text();
+  let kind: unknown, payload: Record<string, unknown> | undefined;
+  try {
+    ({ kind, payload } = JSON.parse(raw));
+  } catch {
+    const { kind: k, ...rest } = Object.fromEntries(new URLSearchParams(raw));
+    kind = k;
+    payload = Object.keys(rest).length ? rest : undefined;
+  }
   if ((kind !== "purchase" && kind !== "recurring") || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     return json({ error: "invalid_body" }, 400);
   }
@@ -158,7 +167,8 @@ serve(async (req) => {
   if (finishErr) console.error("[cardcom] event update failed:", finishErr);
 
   if (outcome.status === "failed" || outcome.status === "needs_attention") {
-    const who = [field(payload, "intTo", "CardOwnerName"), field(payload, "UserEmail"), field(payload, "InvMobile", "CardOwnerPhone"),
+    const who = [field(payload, "intTo", "CardOwnerName", "acc.CompanyName"), field(payload, "UserEmail", "acc.Email"),
+      field(payload, "InvMobile", "CardOwnerPhone", "acc.PhMobile"),
       field(payload, "RecurringId") && `orden ${field(payload, "RecurringId")}`].filter(Boolean).join(" · ");
     await sendResend(ALERT_EMAIL, {
       subject: `Cardcom: revisar ${kind === "purchase" ? "un pago" : "una suscripción"}`,
