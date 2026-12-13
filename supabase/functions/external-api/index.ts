@@ -567,6 +567,10 @@ serve(async (req) => {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
+                  // send-invite-email runs with verify_jwt=true: without an
+                  // Authorization header the gateway answers 401 before the
+                  // function ever runs, and no invite goes out.
+                  'Authorization': `Bearer ${Deno.env.get('SUPABASE_ANON_KEY') ?? ''}`,
                   'x-internal-secret': internalSecret,
                 },
                 body: JSON.stringify({
