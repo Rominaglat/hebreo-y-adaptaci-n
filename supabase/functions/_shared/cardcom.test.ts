@@ -147,6 +147,16 @@ describe('charges against the standing order', () => {
     expect(parseCharge(real)).toBeNull();
     expect(parseRecurring(real)).toEqual({ recurringId: '20001', accountId: '1001', active: true, nextBillAt: new Date('2027-01-13T12:00:00Z'), chargesMade: 1 });
   });
+  it('a cancellation exactly as Cardcom sends it closes access at the next billing date', async () => {
+    // Shape of the order cancelled on 2026-12-11, contact details removed.
+    const cancelled = { AccountId: '1000', RecurringId: '20000', RecordType: 'MasterRecurring', Secret: 'x', InternalDecription: 'Comunidad VIP 2.0 · mensual',
+      CreateDate: '11/12/2026 00/00', NextDateToBill: '11/01/2027 00/00', TotalNumOfBills: '99999', NumOfPaymentsAlreadyCharged: '1', IsActive: 'False', 'FlexItem.Price': '1.0000' };
+    const d = withSub({ ...monthly, charges_made: 1 });
+    expect(await processRecurring(cancelled, d)).toMatchObject({ status: 'done', note: 'cancelled' });
+    expect(d.setAccessLimit).toHaveBeenCalledWith('u1', new Date('2027-01-11T12:00:00.000Z'));
+    expect(d.updateSubscription).toHaveBeenCalledWith('s1', expect.objectContaining({ status: 'cancelled' }));
+    expect(safePayload(cancelled)).not.toHaveProperty('Secret');
+  });
   it('first failure: a week of access, one mail to the student, one alert', async () => {
     const d = withSub(monthly);
     expect(await processRecurring(failed, d)).toMatchObject({ status: 'needs_attention', note: 'charge_failed_student_notified' });
