@@ -1,7 +1,10 @@
-// send-weekly-goal-summary — weekly progress email for students with a goal.
+// send-weekly-goal-summary — the weekly progress email, in two versions:
+//   with a goal     progress towards it; one snapshot row per (user, week_start)
+//   without a goal  what they did this week; one lifecycle_email_sends row
+//                   (kind weekly_summary) per (user, week_start)
 //
-// Triggered by pg_cron (Mon 08:00) via pg_net, or manually. Idempotent: one
-// snapshot row per (user, week_start) — a second invocation never double-sends.
+// Triggered by pg_cron (Mon 08:00) via pg_net, or manually. Idempotent through
+// those rows — a second invocation never double-sends.
 // Body (optional): { "dryRun": true, "weekStart": "YYYY-MM-DD" } for testing.
 //
 // Emails are Spanish (the audience). Public function (verify_jwt=false); abuse
@@ -10,15 +13,18 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/cors.ts";
-import { loadSuppressedUserIds } from "../_shared/contact-suppression.ts";
+import { loadCancelledUserIds, loadSuppressedUserIds } from "../_shared/contact-suppression.ts";
 import { countReviewedLessons, creditedMinutes, type CompletedLesson, type WatchedLesson } from "../_shared/study-time.ts";
 import { computeEmailMap, EMAIL_MAP_COURSE_IDS, renderEmailMap, type EmailMap, type MapStructure } from "../_shared/journey-map.ts";
+import { selectWeeklySummary, weeklySummaryEmail, type WeeklyStudent } from "../_shared/weekly-summary.ts";
 
 const RESEND_API = "https://api.resend.com/emails";
 const FROM_EMAIL = Deno.env.get("ANNOUNCE_FROM_EMAIL") ?? Deno.env.get("INVITE_FROM_EMAIL") ?? "Romina Hebreo <noreply@example.com>";
 const SITE_URL = (Deno.env.get("INVITE_SITE_URL") ?? "https://app.rominahebreo.com").replace(/\/$/, "");
 const REPLY_TO = Deno.env.get("INVITE_REPLY_TO") ?? null;
 const DEFAULT_LESSON_MINUTES = 30;
+// First week summed up for students without a goal (mailed Monday 2026-12-21).
+const SUMMARY_FIRST_WEEK = "2026-12-14";
 
 type Tier = "exceeded" | "met" | "close" | "behind" | "inactive";
 
@@ -121,6 +127,42 @@ function buildEmail(opts: {
   return { subject: copy.subject(name), html };
 }
 
+/** Students without a goal who should hear about their week. Any failed read throws: nobody is mailed. */
+async function loadSummaryAudience(
+  admin: ReturnType<typeof createClient>, suppressed: Set<string>, weekEnd: Date, now: Date,
+): Promise<{ students: WeeklyStudent[]; names: Map<string, string | null> }> {
+  const must = <T>({ data, error }: { data: T[] | null; error: unknown }): T[] => { if (error) throw error; return data ?? []; };
+  const roles = must<{ user_id: string }>(await admin.from("user_roles").select("user_id").eq("role", "student"));
+  const ids = [...new Set(roles.map((r) => r.user_id))];
+  if (!ids.length) return { students: [], names: new Map() };
+  const [profiles, activity, goals, prefs, limits, staff, cancelled] = await Promise.all([
+    admin.from("profiles").select("id, email, full_name, created_at").in("id", ids).is("deleted_at", null).then(must<{ id: string; email: string | null; full_name: string | null; created_at: string }>),
+    admin.from("student_activity").select("user_id, last_active_at").in("user_id", ids).then(must<{ user_id: string; last_active_at: string }>),
+    admin.from("student_goals").select("user_id").then(must<{ user_id: string }>),
+    admin.from("lifecycle_email_prefs").select("user_id").eq("emails_enabled", false).then(must<{ user_id: string }>),
+    admin.from("access_limits").select("user_id, expires_at, revoked_at").then(must<{ user_id: string; expires_at: string | null; revoked_at: string | null }>),
+    admin.from("user_roles").select("user_id").in("role", ["admin", "super_admin", "instructor"]).then(must<{ user_id: string }>),
+    loadCancelledUserIds(admin),
+  ]);
+  const lastActive = new Map<string, string>();
+  for (const a of activity) {
+    const cur = lastActive.get(a.user_id);
+    if (!cur || new Date(a.last_active_at) > new Date(cur)) lastActive.set(a.user_id, a.last_active_at);
+  }
+  const staffIds = new Set(staff.map((r) => r.user_id));
+  const students = selectWeeklySummary(
+    profiles.filter((p) => !staffIds.has(p.id))
+      .map((p) => ({ id: p.id, email: p.email, createdAt: p.created_at, lastActiveAt: lastActive.get(p.id) ?? null })),
+    {
+      withGoal: new Set(goals.map((g) => g.user_id)),
+      doNotContact: suppressed,
+      cancelled,
+      accessClosed: new Set(limits.filter((l) => l.revoked_at || (l.expires_at && new Date(l.expires_at) <= now)).map((l) => l.user_id)),
+      unsubscribed: new Set(prefs.map((p) => p.user_id)),
+    }, weekEnd, now);
+  return { students, names: new Map(profiles.map((p) => [p.id, p.full_name])) };
+}
+
 /** Courses, modules and visible lessons of the map. Null = send the mail without it. */
 async function loadMapStructure(admin: ReturnType<typeof createClient>): Promise<MapStructure | null> {
   const [courses, modules] = await Promise.all([
@@ -171,12 +213,17 @@ serve(async (req) => {
     ]);
     const defMin = (settings as { default_lesson_minutes?: number } | null)?.default_lesson_minutes ?? DEFAULT_LESSON_MINUTES;
     const goalRows = (goals ?? []) as { user_id: string; unit: string; target: number; unsubscribe_token: string }[];
-    if (goalRows.length === 0) return jsonResp({ week_start: weekStart, considered: 0, sent: 0, skipped: 0 });
-
-    const userIds = goalRows.map((g) => g.user_id);
     // The do-not-contact list overrides the goal's own email switch. Fails
     // closed: an unreadable list throws and nobody is mailed this run.
     const suppressed = await loadSuppressedUserIds(admin);
+    // Trouble with this group must not cost the students with a goal their email.
+    const audience = await loadSummaryAudience(admin, suppressed, weekEnd, now).catch((e) => {
+      console.error("summary audience failed", e);
+      return null;
+    });
+    const summaryIds = (audience?.students ?? []).map((s) => s.id);
+    const userIds = [...goalRows.map((g) => g.user_id), ...summaryIds];
+    if (userIds.length === 0) return jsonResp({ week_start: weekStart, considered: 0, sent: 0, skipped: 0 });
 
     type CompletionRow = { user_id: string; lesson_id: string; lessons: { duration_minutes: number | null } | { duration_minutes: number | null }[] | null };
     type WatchRow = { user_id: string; lesson_id: string; seconds: number };
@@ -323,7 +370,63 @@ serve(async (req) => {
       });
     }
 
-    return jsonResp({ week_start: weekStart, considered: goalRows.length, sent, skipped, ...(dryRun ? { dryRun: true, wouldSend, tierCounts } : {}) });
+    // ── Students without a goal ──
+    const summary = { eligible: summaryIds.length, sent: 0, failed: 0, ...(audience ? {} : { error: "audience_unavailable" }) };
+    const summaryLive = weekStart >= SUMMARY_FIRST_WEEK && !!resendKey;
+    if (audience && summaryIds.length) {
+      const prevStart = new Date(weekStartDate); prevStart.setUTCDate(prevStart.getUTCDate() - 7);
+      const before = await fetchAll<{ user_id: string }>((from, to) => admin.from("lesson_completions").select("user_id").in("user_id", summaryIds).gte("completed_at", prevStart.toISOString()).lt("completed_at", weekStartDate.toISOString()).order("id").range(from, to));
+      const previous = new Map<string, number>();
+      for (const b of before) previous.set(b.user_id, (previous.get(b.user_id) ?? 0) + 1);
+
+      for (const s of audience.students) {
+        const completed = completedByUser.get(s.id) ?? [];
+        const watched = watchedByUser.get(s.id) ?? [];
+        const map = mapStructure && !placements.error
+          ? computeEmailMap(mapStructure, doneByUser.get(s.id) ?? new Set(), placementByUser.get(s.id) ?? null) : null;
+        const courseId = map?.next?.id ?? ctaCourse.get(s.id);
+        const render = (unsubscribeUrl: string) => weeklySummaryEmail({
+          fullName: audience.names.get(s.id) ?? null, lessons: completed.length, previousLessons: previous.get(s.id) ?? 0,
+          minutes: creditedMinutes(completed, watched, defMin),
+          reviewedLessons: countReviewedLessons(watched, completedBefore.get(s.id) ?? new Set()),
+          map, siteUrl: SITE_URL, ctaUrl: courseId ? `${SITE_URL}/courses/${courseId}` : SITE_URL, unsubscribeUrl,
+        });
+        if (dryRun || !summaryLive) { render(""); continue; }
+
+        // Without a working unsubscribe link the mail does not go out.
+        const { data: pref } = await admin.from("lifecycle_email_prefs")
+          .upsert({ user_id: s.id }, { onConflict: "user_id" }).select("unsubscribe_token").single();
+        if (!pref?.unsubscribe_token) { summary.failed++; continue; }
+        // Claim before sending, so overlapping runs cannot send twice.
+        const { data: claim } = await admin.from("lifecycle_email_sends")
+          .insert({ user_id: s.id, kind: "weekly_summary", dedupe_key: weekStart, email_status: "claimed" }).select("id").single();
+        if (!claim) continue;
+
+        const unsubscribeUrl = `${supabaseUrl}/functions/v1/lifecycle-unsubscribe?token=${pref.unsubscribe_token}`;
+        try {
+          const resp = await fetch(RESEND_API, {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${resendKey}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              from: FROM_EMAIL, to: s.email, ...render(unsubscribeUrl),
+              ...(REPLY_TO ? { reply_to: REPLY_TO } : {}),
+              headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+            }),
+          });
+          const out = await resp.json().catch(() => ({}));
+          if (!resp.ok) throw new Error(out?.message ?? `Resend ${resp.status}`);
+          await admin.from("lifecycle_email_sends").update({ email_status: "sent", resend_id: out?.id ?? null, sent_at: new Date().toISOString() }).eq("id", claim.id);
+          summary.sent++;
+        } catch (e) {
+          await admin.from("lifecycle_email_sends").update({ email_status: "failed", error: String(e).slice(0, 500) }).eq("id", claim.id);
+          summary.failed++;
+        }
+        // Resend allows only a few requests per second.
+        await new Promise((ok) => setTimeout(ok, 250));
+      }
+    }
+
+    return jsonResp({ week_start: weekStart, considered: goalRows.length, sent, skipped, summary, ...(dryRun ? { dryRun: true, wouldSend, tierCounts } : {}) });
   } catch (e) {
     return jsonResp({ error: "unexpected", detail: e instanceof Error ? e.message : String(e) }, 500);
   }

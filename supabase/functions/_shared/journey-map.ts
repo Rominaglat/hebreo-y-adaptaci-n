@@ -80,7 +80,7 @@ export function computeEmailMap(s: MapStructure, completed: ReadonlySet<string>,
     if (!course || (part.moduleIds && !lessons.length)) return [];
     return [{ course, total: lessons.length, done: lessons.filter((l) => completed.has(l)).length }];
   });
-  const stages = EMAIL_STAGES.map((_, i) => {
+  const stages: EmailMap["stages"] = EMAIL_STAGES.map((_, i) => {
     const parts = partsOf(i);
     const total = parts.reduce((n, p) => n + p.total, 0);
     const done = parts.reduce((n, p) => n + p.done, 0);
