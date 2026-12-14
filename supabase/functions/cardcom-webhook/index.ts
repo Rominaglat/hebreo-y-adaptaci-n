@@ -22,6 +22,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SITE_URL = (Deno.env.get("INVITE_SITE_URL") ?? "https://app.rominahebreo.com").replace(/\/$/, "");
 const FROM_EMAIL = Deno.env.get("ANNOUNCE_FROM_EMAIL") ?? Deno.env.get("INVITE_FROM_EMAIL") ?? "Hebreo y Adaptación <noreply@example.com>";
 const ALERT_EMAIL = Deno.env.get("CARDCOM_ALERT_EMAIL") ?? "almaanabella83@gmail.com";
+const REPLY_TO = Deno.env.get("INVITE_REPLY_TO") ?? null;
 const STALE_MS = 5 * 60_000;
 
 const json = (data: unknown, status = 200) =>
@@ -31,7 +32,7 @@ async function sendResend(to: string, mail: { subject: string; html?: string; te
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: FROM_EMAIL, to: [to], ...mail }),
+    body: JSON.stringify({ from: FROM_EMAIL, to: [to], ...mail, ...(REPLY_TO ? { reply_to: REPLY_TO } : {}) }),
   });
   if (!res.ok) throw new Error(`Resend ${res.status}`);
 }

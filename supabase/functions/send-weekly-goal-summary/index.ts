@@ -12,6 +12,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { getCorsHeaders } from "../_shared/cors.ts";
 import { loadSuppressedUserIds } from "../_shared/contact-suppression.ts";
 import { countReviewedLessons, creditedMinutes, type CompletedLesson, type WatchedLesson } from "../_shared/study-time.ts";
+import { computeEmailMap, EMAIL_MAP_COURSE_IDS, renderEmailMap, type EmailMap, type MapStructure } from "../_shared/journey-map.ts";
 
 const RESEND_API = "https://api.resend.com/emails";
 const FROM_EMAIL = Deno.env.get("ANNOUNCE_FROM_EMAIL") ?? Deno.env.get("INVITE_FROM_EMAIL") ?? "Romina Hebreo <noreply@example.com>";
@@ -78,7 +79,7 @@ function buildEmail(opts: {
   name: string; unit: string; target: number; hoursDone: number; lessonsDone: number;
   minutesDone: number; reviewedLessons: number;
   actual: number; pct: number; tier: Tier; streakWeeks: number; trend: number | null;
-  ctaUrl: string; unsubscribeUrl: string;
+  ctaUrl: string; unsubscribeUrl: string; map: EmailMap | null;
 }): { subject: string; html: string } {
   const copy = TIER_COPY[opts.tier];
   const name = esc(opts.name || "");
@@ -87,7 +88,7 @@ function buildEmail(opts: {
   const unitLabel = isHours ? "h" : "lecciones";
   const barPct = Math.max(2, Math.min(100, Math.round(opts.pct * 100)));
   const streakRow = opts.streakWeeks > 0
-    ? `<div style="font-size:14px;color:#3D2E26;margin:8px 0">🔥 <b>${opts.streakWeeks} ${opts.streakWeeks === 1 ? "semana" : "semanas"} seguidas</b> cumpliendo tu meta</div>` : "";
+    ? `<div style="font-size:14px;color:#3D2E26;margin:8px 0">🔥 <b>${opts.streakWeeks === 1 ? "1 semana" : `${opts.streakWeeks} semanas seguidas`}</b> cumpliendo tu meta</div>` : "";
   // An hours goal already leads with study time; a lessons goal gets it as a line.
   const studyRow = (!isHours && opts.minutesDone > 0)
     ? `<div style="font-size:14px;color:#3D2E26;margin:8px 0">⏱ <b>${esc(formatMinutes(opts.minutesDone))} de estudio</b> esta semana</div>` : "";
@@ -108,6 +109,7 @@ function buildEmail(opts: {
       <div style="font-size:12px;color:#8A7A6D">${Math.round(opts.pct * 100)}% de tu meta semanal · ${opts.lessonsDone} lecciones completadas</div>
       <div style="font-size:14px;line-height:1.55;color:#3D2E26;background:#FBF7EE;border-left:3px solid #C4582A;padding:10px 12px;border-radius:8px;margin:16px 0">${copy.msg}</div>
       ${studyRow}${reviewRow}${streakRow}${trendRow}
+      ${opts.map ? renderEmailMap(opts.map, `${SITE_URL}/mi-camino`) : ""}
       <a href="${esc(opts.ctaUrl)}" style="display:inline-block;margin-top:14px;background:#C4582A;color:#fff;font-weight:800;padding:13px 22px;border-radius:12px;text-decoration:none">Continuar aprendiendo →</a>
     </div>
     <div style="text-align:center;font-size:11px;color:#9a8b7d;padding:14px;line-height:1.7">
@@ -117,6 +119,26 @@ function buildEmail(opts: {
   </div></body></html>`;
 
   return { subject: copy.subject(name), html };
+}
+
+/** Courses, modules and visible lessons of the map. Null = send the mail without it. */
+async function loadMapStructure(admin: ReturnType<typeof createClient>): Promise<MapStructure | null> {
+  const [courses, modules] = await Promise.all([
+    admin.from("courses").select("id, title").in("id", EMAIL_MAP_COURSE_IDS),
+    admin.from("modules").select("id, course_id").in("course_id", EMAIL_MAP_COURSE_IDS),
+  ]);
+  if (courses.error || modules.error) { console.error("map structure failed", courses.error ?? modules.error); return null; }
+  const courseOf = new Map(((modules.data ?? []) as { id: string; course_id: string }[]).map((m) => [m.id, m.course_id]));
+  const rows = await fetchAll<{ id: string; module_id: string; is_hidden: boolean | null }>((from, to) =>
+    admin.from("lessons").select("id, module_id, is_hidden").in("module_id", [...courseOf.keys()]).order("id").range(from, to));
+  if (!rows.length) return null;
+  const out: MapStructure = { courses: (courses.data ?? []) as { id: string; title: string }[], lessonIdsByCourse: {}, lessonIdsByModule: {} };
+  for (const l of rows) {
+    if (l.is_hidden) continue;
+    (out.lessonIdsByCourse[courseOf.get(l.module_id)!] ??= []).push(l.id);
+    (out.lessonIdsByModule[l.module_id] ??= []).push(l.id);
+  }
+  return out;
 }
 
 serve(async (req) => {
@@ -199,6 +221,20 @@ serve(async (req) => {
       }
     }
 
+    // the learning map: every lesson each student ever finished, plus the placement quiz
+    const [mapStructure, allDone, placements] = await Promise.all([
+      loadMapStructure(admin),
+      fetchAll<{ user_id: string; lesson_id: string }>((from, to) => admin.from("lesson_completions").select("user_id, lesson_id").in("user_id", userIds).order("id").range(from, to)),
+      admin.from("portal2_user_state").select("user_id, placement_stage").in("user_id", userIds),
+    ]);
+    if (placements.error) console.error("placements failed", placements.error);
+    const doneByUser = new Map<string, Set<string>>();
+    for (const c of allDone) {
+      const set = doneByUser.get(c.user_id) ?? new Set<string>();
+      set.add(c.lesson_id); doneByUser.set(c.user_id, set);
+    }
+    const placementByUser = new Map(((placements.data ?? []) as { user_id: string; placement_stage: number | null }[]).map((p) => [p.user_id, p.placement_stage]));
+
     // active course (lowest progress < 100) per user, for the CTA
     const ctaCourse = new Map<string, string>();
     for (const e of (enrolls ?? []) as { user_id: string; course_id: string; progress_percentage: number }[]) {
@@ -246,14 +282,17 @@ serve(async (req) => {
       const prevSnap = prior.find((s) => s.week_start === ymd(prevWeek));
       const trend = prevSnap ? (g.unit === "hours" ? Math.round((hoursDone - prevSnap.hours_done) * 10) / 10 : a.lessons - prevSnap.lessons_done) : null;
 
-      const courseId = ctaCourse.get(g.user_id);
+      // A wrong map is worse than none, so it is dropped when any of its data is missing.
+      const map = mapStructure && !placements.error
+        ? computeEmailMap(mapStructure, doneByUser.get(g.user_id) ?? new Set(), placementByUser.get(g.user_id) ?? null) : null;
+      const courseId = map?.next?.id ?? ctaCourse.get(g.user_id);
       const ctaUrl = courseId ? `${SITE_URL}/courses/${courseId}` : SITE_URL;
       const unsubscribeUrl = `${supabaseUrl}/functions/v1/goal-unsubscribe?token=${g.unsubscribe_token}`;
 
       const { subject, html } = buildEmail({
         name: profile.full_name?.split(" ")[0] ?? "", unit: g.unit, target: g.target,
         hoursDone, lessonsDone: a.lessons, minutesDone: a.minutes, reviewedLessons,
-        actual, pct, tier, streakWeeks, trend, ctaUrl, unsubscribeUrl,
+        actual, pct, tier, streakWeeks, trend, ctaUrl, unsubscribeUrl, map,
       });
 
       // dryRun returns ONLY aggregate counts — never per-user emails/ids (info leak).
