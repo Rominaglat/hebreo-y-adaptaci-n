@@ -77,7 +77,7 @@ export function priceNoticeEmail(kind: NoticeKind, i: { fullName: string | null;
   if (kind === 'renewal_3d') {
     return render(`En 3 días tu suscripción continúa a ${ils(i.monthlyAfter)} por mes`, greet(i.fullName),
       [
-        `Como te prometimos, te avisamos antes: el ${date} termina tu primer mes de regreso a la Comunidad VIP.`,
+        `Como te prometimos, te avisamos antes: el ${date} termina tu primer mes en la Comunidad VIP con precio especial.`,
         `Si quieres seguir, no tienes que hacer nada: desde ese día tu suscripción continúa a ${ils(i.monthlyAfter)} por mes, con la misma tarjeta.`,
         'Si prefieres no continuar, escríbenos antes de esa fecha y no se te cobrará nada más.',
       ],
