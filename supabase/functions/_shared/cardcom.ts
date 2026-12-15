@@ -17,7 +17,7 @@ export const SEMESTER_MONTHS = 6;
 export const GRACE_DAYS = 7;
 
 export type PlanId = 'mensual_234' | 'mensual_244' | 'mensual_297' | 'semestral' | 'regreso_99';
-export interface Plan { id: PlanId; kind: 'monthly' | 'semester'; charged: number; monthlyAfter: number }
+export interface Plan { id: PlanId; kind: 'monthly' | 'semester'; charged: number; monthlyAfter: number; /** Months at the first price before monthlyAfter (monthly plans). */ introMonths?: number }
 
 // The amount is the only field that tells the pages apart: the 234 and 244 pages
 // share one product name.
@@ -27,8 +27,12 @@ const PLANS: Plan[] = [
   { id: 'mensual_297', kind: 'monthly', charged: 297, monthlyAfter: 297 },
   { id: 'semestral', kind: 'semester', charged: 1485, monthlyAfter: 297 },
   // Win-back offer for former students: first month 99, then their old 244 every month.
-  { id: 'regreso_99', kind: 'monthly', charged: 99, monthlyAfter: 244 },
+  { id: 'regreso_99', kind: 'monthly', charged: 99, monthlyAfter: 244, introMonths: 1 },
 ];
+
+export function planById(id: PlanId): Plan | null {
+  return PLANS.find((p) => p.id === id) ?? null;
+}
 
 export function planForAmount(amount: number | null): Plan | null {
   return PLANS.find((p) => p.charged === amount) ?? null;
@@ -230,7 +234,7 @@ export function decideCharge(sub: Subscription, result: ChargeReport['result'], 
   return inPromo ? { patch } : { patch, accessUntil: null };
 }
 
-export type NoticeKind = 'price_change_45d' | 'price_change_21d';
+export type NoticeKind = 'price_change_45d' | 'price_change_21d' | 'renewal_3d';
 
 /**
  * Consumer law (13א) wants written notice 30–60 days before a promotional price
@@ -238,12 +242,15 @@ export type NoticeKind = 'price_change_45d' | 'price_change_21d';
  * days still land inside the legal period.
  */
 export function noticeDue(
-  sub: Pick<Subscription, 'plan' | 'status' | 'promo_ends_at'> & { notice_45d_at: string | null; notice_21d_at: string | null },
+  sub: Pick<Subscription, 'plan' | 'status' | 'promo_ends_at'> & { notice_45d_at: string | null; notice_21d_at: string | null; notice_3d_at?: string | null },
   now: Date,
 ): NoticeKind | null {
   const end = dateOf(sub.promo_ends_at);
-  if (sub.plan !== 'semestral' || sub.status !== 'active' || !end) return null;
+  if (sub.status !== 'active' || !end) return null;
   const days = (end.getTime() - now.getTime()) / DAY_MS;
+  // Win-back: one month at 99, then 244. Romina promised a mail 3 days before.
+  if (sub.plan === 'regreso_99') return days <= 3 && days > 0 && !sub.notice_3d_at ? 'renewal_3d' : null;
+  if (sub.plan !== 'semestral') return null;
   if (days <= 45 && days > 30 && !sub.notice_45d_at) return 'price_change_45d';
   if (days <= 21 && days > 0 && !sub.notice_21d_at) return 'price_change_21d';
   return null;

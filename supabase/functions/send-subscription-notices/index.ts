@@ -1,5 +1,5 @@
-// send-subscription-notices — tells semester students in writing that their
-// promotional price is about to end (45 and 21 days before).
+// send-subscription-notices — tells students in writing that their promotional
+// price is about to end: semester 45 and 21 days before, win-back (99 → 244) 3 days before.
 //
 // Daily pg_cron. Public (verify_jwt=false) like send-lifecycle-emails: the body
 // only accepts dryRun, so a stranger can at most trigger a notice already due.
@@ -7,12 +7,13 @@
 
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { noticeDue } from "../_shared/cardcom.ts";
+import { noticeDue, planById, type NoticeKind, type PlanId } from "../_shared/cardcom.ts";
 import { priceNoticeEmail } from "../_shared/cardcom-emails.ts";
 
 const SITE_URL = (Deno.env.get("INVITE_SITE_URL") ?? "https://app.rominahebreo.com").replace(/\/$/, "");
 const FROM_EMAIL = Deno.env.get("ANNOUNCE_FROM_EMAIL") ?? Deno.env.get("INVITE_FROM_EMAIL") ?? "Hebreo y Adaptación <noreply@example.com>";
 const REPLY_TO = Deno.env.get("INVITE_REPLY_TO") ?? null;
+const COLUMN: Record<NoticeKind, string> = { price_change_45d: "notice_45d_at", price_change_21d: "notice_21d_at", renewal_3d: "notice_3d_at" };
 
 serve(async (req) => {
   const json = (data: unknown, status = 200) =>
@@ -22,8 +23,8 @@ serve(async (req) => {
   const now = new Date();
 
   const { data: subs, error } = await db.from("cardcom_subscriptions")
-    .select("id,payer_email,full_name,plan,status,promo_ends_at,notice_45d_at,notice_21d_at")
-    .eq("plan", "semestral").eq("status", "active").gt("promo_ends_at", now.toISOString());
+    .select("id,payer_email,full_name,plan,status,promo_ends_at,notice_45d_at,notice_21d_at,notice_3d_at")
+    .in("plan", ["semestral", "regreso_99"]).eq("status", "active").gt("promo_ends_at", now.toISOString());
   if (error) { console.error("[notices] read failed:", error); return json({ error: "unavailable" }, 500); }
 
   const result = { due: 0, sent: 0, failed: 0 };
@@ -32,12 +33,12 @@ serve(async (req) => {
     if (!kind) continue;
     result.due++;
     if (dryRun) continue;
-    const column = kind === "price_change_45d" ? "notice_45d_at" : "notice_21d_at";
+    const column = COLUMN[kind];
     const { data: claimed } = await db.from("cardcom_subscriptions")
       .update({ [column]: now.toISOString() }).eq("id", sub.id).is(column, null).select("id");
     if (!claimed?.length) continue;
     try {
-      const mail = priceNoticeEmail(kind, { fullName: sub.full_name, promoEndsAt: new Date(sub.promo_ends_at), monthlyAfter: 297, siteUrl: SITE_URL });
+      const mail = priceNoticeEmail(kind, { fullName: sub.full_name, promoEndsAt: new Date(sub.promo_ends_at), monthlyAfter: planById(sub.plan as PlanId)?.monthlyAfter ?? 297, siteUrl: SITE_URL });
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`, "Content-Type": "application/json" },

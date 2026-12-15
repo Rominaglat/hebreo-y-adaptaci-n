@@ -2,7 +2,7 @@
 // flow is tested with fakes; cardcom-webhook/index.ts supplies the real ones.
 
 import {
-  DAY_MS, GRACE_DAYS, dateOf, decideCharge, decideRecurring, parseCharge, parsePurchase, parseRecurring, planForAmount, semesterEnd,
+  DAY_MS, GRACE_DAYS, addMonths, dateOf, decideCharge, decideRecurring, parseCharge, parsePurchase, parseRecurring, planForAmount, semesterEnd,
   type ChargeReport, type Plan, type Subscription,
 } from './cardcom.ts';
 import { paymentFailedEmail, purchaseEmail } from './cardcom-emails.ts';
@@ -51,6 +51,9 @@ export async function processPurchase(raw: Record<string, unknown>, d: Deps): Pr
     until = semesterEnd(d.now, limit);
   }
   const accessHours = until ? Math.ceil((until.getTime() + GRACE_DAYS * DAY_MS - d.now.getTime()) / 3_600_000) : null;
+  // A first month at a lower price: no access limit (Cardcom keeps charging monthly),
+  // only the date the price changes, for the notice and for a cancellation inside it.
+  if (!until && plan.introMonths) until = addMonths(d.now, plan.introMonths);
 
   const portalEmail = existing?.email ?? p.email;
   const fullName = existing?.full_name ?? p.fullName ?? p.email;

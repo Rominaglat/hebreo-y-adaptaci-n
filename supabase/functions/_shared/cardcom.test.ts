@@ -68,6 +68,19 @@ describe('purchase', () => {
     await processPurchase(purchase({ suminfull: '297' }), d);
     expect(d.grantAccess).toHaveBeenCalledWith(expect.objectContaining({ accessHours: null }));
   });
+  it('win-back: no access limit, price change a month later, mail promises the 3-day notice', async () => {
+    const d = deps({ findByEmail: vi.fn(async () => ({ id: 'u9', email: 'ana@mail.com', full_name: 'Ana Pérez', phone: null })) as Deps['findByEmail'] });
+    expect(await processPurchase(purchase({ suminfull: '99' }), d)).toMatchObject({ status: 'done', plan: 'regreso_99' });
+    expect(d.grantAccess).toHaveBeenCalledWith(expect.objectContaining({ accessHours: null }));
+    expect(d.saveSubscription).toHaveBeenCalledWith(expect.objectContaining({ plan: 'regreso_99', promo_ends_at: addMonths(NOW, 1).toISOString() }));
+    const mail = (d.sendMail as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    expect(mail.text).toContain('Desde el 13 de enero de 2027: 244 ₪ por mes');
+    expect(mail.text).toContain('3 días antes');
+  });
+  it('win-back cancelled inside the first month keeps access to its end', () => {
+    const s = sub({ plan: 'regreso_99', promo_ends_at: day(20).toISOString() });
+    expect(decideRecurring(s, { recurringId: '1', accountId: '1', active: false, nextBillAt: day(20), chargesMade: 1 }, NOW).accessUntil).toEqual(day(20));
+  });
   it('an early renewal adds to the remaining days', () => {
     const paidUntil = day(20);
     const limit = new Date(paidUntil.getTime() + 7 * 86_400_000);
@@ -204,6 +217,12 @@ describe('price notices', () => {
     expect(n(40, { notice_45d_at: 'x' })).toBeNull();
     expect(n(40, { status: 'cancelled' })).toBeNull();
   });
+  it('win-back: one mail 3 days before the 244 starts', () => {
+    const w = (days: number, over = {}) => n(days, { plan: 'regreso_99', notice_3d_at: null, ...over });
+    expect([20, 4, 3, 1, -1].map((x) => w(x))).toEqual([null, null, 'renewal_3d', 'renewal_3d', null]);
+    expect(w(2, { notice_3d_at: 'x' })).toBeNull();
+    expect(n(2, { plan: 'mensual_297' })).toBeNull();
+  });
 });
 
 describe('mail', () => {
@@ -213,6 +232,11 @@ describe('mail', () => {
     expect(m.text).toContain('Desde el segundo mes: 244 ₪ por mes');
   });
 
+  it('win-back notice names the date and the 244', () => {
+    const m = priceNoticeEmail('renewal_3d', { fullName: 'Ana', promoEndsAt: addMonths(NOW, 1), monthlyAfter: 244, siteUrl: 'https://app.test' });
+    expect(m.subject).toBe('En 3 días tu suscripción continúa a 244 ₪ por mes');
+    expect(m.text).toContain('el 13 de enero de 2027 termina tu primer mes');
+  });
   it('semester confirmation states the later price and its date', () => {
     const m = purchaseEmail({ fullName: 'Ana <b>', plan: planForAmount(1485)!, isNewUser: true, portalEmail: 'a@b.com', promoEndsAt: addMonths(NOW, 6), siteUrl: 'https://app.test' });
     expect(m.text).toContain('1.485 ₪ en 6 cuotas de 247,50 ₪');

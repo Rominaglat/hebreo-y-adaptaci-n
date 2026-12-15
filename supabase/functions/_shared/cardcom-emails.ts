@@ -57,7 +57,8 @@ export function purchaseEmail(i: {
     : i.plan.monthlyAfter !== i.plan.charged
     ? [
       `Primer mes: ${ils(i.plan.charged)}.`,
-      `Desde el segundo mes: ${ils(i.plan.monthlyAfter)} por mes, en la misma fecha y con la misma tarjeta, hasta que canceles.`,
+      `${i.promoEndsAt ? `Desde el ${longDate(i.promoEndsAt)}` : 'Desde el segundo mes'}: ${ils(i.plan.monthlyAfter)} por mes, con la misma tarjeta, hasta que canceles.`,
+      'Te avisaremos por email 3 días antes de que cambie el precio.',
       'Puedes cancelar cuando quieras.',
     ]
     : [
@@ -71,8 +72,18 @@ export function purchaseEmail(i: {
     ['Gracias por sumarte a la Comunidad VIP. 💛', access], terms, { label: 'Entrar al portal', url: `${i.siteUrl}/login` });
 }
 
-export function priceNoticeEmail(_kind: NoticeKind, i: { fullName: string | null; promoEndsAt: Date; monthlyAfter: number; siteUrl: string }): RenderedEmail {
+export function priceNoticeEmail(kind: NoticeKind, i: { fullName: string | null; promoEndsAt: Date; monthlyAfter: number; siteUrl: string }): RenderedEmail {
   const date = longDate(i.promoEndsAt);
+  if (kind === 'renewal_3d') {
+    return render(`En 3 días tu suscripción continúa a ${ils(i.monthlyAfter)} por mes`, greet(i.fullName),
+      [
+        `Como te prometimos, te avisamos antes: el ${date} termina tu primer mes de regreso a la Comunidad VIP.`,
+        `Si quieres seguir, no tienes que hacer nada: desde ese día tu suscripción continúa a ${ils(i.monthlyAfter)} por mes, con la misma tarjeta.`,
+        'Si prefieres no continuar, escríbenos antes de esa fecha y no se te cobrará nada más.',
+      ],
+      [`Próximo cobro: ${date}.`, `Precio desde esa fecha: ${ils(i.monthlyAfter)} por mes.`, 'Puedes cancelar en cualquier momento.'],
+      { label: 'Entrar al portal', url: `${i.siteUrl}/login` });
+  }
   return render(`Tu precio promocional termina el ${date}`, greet(i.fullName),
     [
       `El ${date} terminan tus 6 meses con precio promocional.`,
