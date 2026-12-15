@@ -16,7 +16,7 @@ export const DAY_MS = 86_400_000;
 export const SEMESTER_MONTHS = 6;
 export const GRACE_DAYS = 7;
 
-export type PlanId = 'mensual_234' | 'mensual_244' | 'mensual_297' | 'semestral';
+export type PlanId = 'mensual_234' | 'mensual_244' | 'mensual_297' | 'semestral' | 'regreso_99';
 export interface Plan { id: PlanId; kind: 'monthly' | 'semester'; charged: number; monthlyAfter: number }
 
 // The amount is the only field that tells the pages apart: the 234 and 244 pages
@@ -26,6 +26,8 @@ const PLANS: Plan[] = [
   { id: 'mensual_244', kind: 'monthly', charged: 244, monthlyAfter: 244 },
   { id: 'mensual_297', kind: 'monthly', charged: 297, monthlyAfter: 297 },
   { id: 'semestral', kind: 'semester', charged: 1485, monthlyAfter: 297 },
+  // Win-back offer for former students: first month 99, then their old 244 every month.
+  { id: 'regreso_99', kind: 'monthly', charged: 99, monthlyAfter: 244 },
 ];
 
 export function planForAmount(amount: number | null): Plan | null {

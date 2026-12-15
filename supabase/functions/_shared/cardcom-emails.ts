@@ -54,6 +54,12 @@ export function purchaseEmail(i: {
       'Te avisaremos por email antes de que cambie el precio.',
       'Puedes cancelar cuando quieras.',
     ]
+    : i.plan.monthlyAfter !== i.plan.charged
+    ? [
+      `Primer mes: ${ils(i.plan.charged)}.`,
+      `Desde el segundo mes: ${ils(i.plan.monthlyAfter)} por mes, en la misma fecha y con la misma tarjeta, hasta que canceles.`,
+      'Puedes cancelar cuando quieras.',
+    ]
     : [
       `${ils(i.plan.charged)} por mes. Se renueva cada mes en la misma fecha, con la misma tarjeta.`,
       'Puedes cancelar cuando quieras.',

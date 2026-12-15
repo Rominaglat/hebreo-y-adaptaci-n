@@ -36,7 +36,8 @@ describe('parsing', () => {
     expect(dateOf('soon')).toBeNull();
   });
   it('tells the pages apart by amount', () => {
-    expect([234, 244, 297, 1485].map((a) => planForAmount(a)?.id)).toEqual(['mensual_234', 'mensual_244', 'mensual_297', 'semestral']);
+    expect([234, 244, 297, 1485, 99].map((a) => planForAmount(a)?.id)).toEqual(['mensual_234', 'mensual_244', 'mensual_297', 'semestral', 'regreso_99']);
+    expect(planForAmount(99)).toMatchObject({ kind: 'monthly', monthlyAfter: 244 });
     expect(planForAmount(30)).toBeNull();
   });
   it('a missing response code is not an approval', () => {
@@ -206,6 +207,12 @@ describe('price notices', () => {
 });
 
 describe('mail', () => {
+  it('win-back purchase email states the first-month price and the 244 that follows', () => {
+    const m = purchaseEmail({ fullName: 'Ana', plan: planForAmount(99)!, isNewUser: false, portalEmail: 'a@b.com', promoEndsAt: null, siteUrl: 'https://app.test' });
+    expect(m.text).toContain('Primer mes: 99 ₪.');
+    expect(m.text).toContain('Desde el segundo mes: 244 ₪ por mes');
+  });
+
   it('semester confirmation states the later price and its date', () => {
     const m = purchaseEmail({ fullName: 'Ana <b>', plan: planForAmount(1485)!, isNewUser: true, portalEmail: 'a@b.com', promoEndsAt: addMonths(NOW, 6), siteUrl: 'https://app.test' });
     expect(m.text).toContain('1.485 ₪ en 6 cuotas de 247,50 ₪');
