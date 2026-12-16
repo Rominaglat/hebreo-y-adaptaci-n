@@ -141,9 +141,20 @@ export function FloatingAiChat() {
   const currentLesson = chatLesson && chatLesson.courseId === currentCourseId ? chatLesson : null;
   const currentLessonId = currentLesson?.lessonId;
 
-  // Voice input — appends final transcript to input field
+  // Voice input — appends final transcript to input field. Students speak Spanish
+  // by default; the ES / עב switch next to the mic is for practising Hebrew.
+  const [voiceLang, setVoiceLang] = useState<'es-MX' | 'he-IL'>(() => {
+    try { return localStorage.getItem('aiChat.voiceLang') === 'he-IL' ? 'he-IL' : 'es-MX'; } catch { return 'es-MX'; }
+  });
+  const toggleVoiceLang = useCallback(() => {
+    setVoiceLang((prev) => {
+      const next = prev === 'es-MX' ? 'he-IL' : 'es-MX';
+      try { localStorage.setItem('aiChat.voiceLang', next); } catch { /* private mode */ }
+      return next;
+    });
+  }, []);
   const voiceInput = useVoiceInput({
-    lang: 'he-IL',
+    lang: voiceLang,
     onResult: (text) => {
       setInputValue((prev) => (prev ? `${prev} ${text}`.trim() : text));
       // Refocus input after voice ends
@@ -152,7 +163,7 @@ export function FloatingAiChat() {
   });
 
   // Voice output — controlled per-message
-  const voiceOutput = useVoiceOutput({ lang: 'he-IL' });
+  const voiceOutput = useVoiceOutput({ lang: 'auto' });
 
   // Stop any ongoing speech when chat closes
   useEffect(() => {
@@ -599,6 +610,18 @@ export function FloatingAiChat() {
                   rows={1}
                   disabled={isLoading}
                 />
+              )}
+              {voiceInput.supported && (
+                <button
+                  type="button"
+                  onClick={toggleVoiceLang}
+                  disabled={voiceInput.isListening || isLoading}
+                  className="h-[42px] min-w-[38px] px-1.5 rounded-xl shrink-0 border border-border/60 text-xs font-bold text-muted-foreground hover:text-primary hover:border-primary/40 disabled:opacity-50"
+                  title={voiceLang === 'es-MX' ? 'Micrófono en español (toca para hebreo)' : 'Micrófono en hebreo (toca para español)'}
+                  aria-label={voiceLang === 'es-MX' ? 'Micrófono en español' : 'Micrófono en hebreo'}
+                >
+                  {voiceLang === 'es-MX' ? 'ES' : 'עב'}
+                </button>
               )}
               {voiceInput.supported && (
                 <Button

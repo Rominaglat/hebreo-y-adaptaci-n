@@ -10,6 +10,13 @@ interface UseVoiceOutputOptions {
  * Text-to-speech using the browser SpeechSynthesis API.
  * Tracks which message is currently being spoken (by id).
  */
+/** Hebrew when most letters are Hebrew, otherwise Spanish. */
+export function speechLangFor(text: string): string {
+  const he = (text.match(/[\u0590-\u05FF]/g) ?? []).length;
+  const latin = (text.match(/[A-Za-zÀ-ÿ]/g) ?? []).length;
+  return he > latin ? 'he-IL' : 'es-MX';
+}
+
 export function useVoiceOutput({ lang = 'he-IL', rate = 1, pitch = 1 }: UseVoiceOutputOptions = {}) {
   const supported = typeof window !== 'undefined' && 'speechSynthesis' in window;
   const [speakingId, setSpeakingId] = useState<string | null>(null);
@@ -62,13 +69,15 @@ export function useVoiceOutput({ lang = 'he-IL', rate = 1, pitch = 1 }: UseVoice
         .trim();
 
       const utt = new SpeechSynthesisUtterance(cleaned);
-      utt.lang = lang;
+      // 'auto': read Hebrew answers with a Hebrew voice and Spanish ones with a Spanish voice.
+      const uttLang = lang === 'auto' ? speechLangFor(cleaned) : lang;
+      utt.lang = uttLang;
       utt.rate = rate;
       utt.pitch = pitch;
 
-      // Try to pick a Hebrew voice
+      // Pick a voice of that language when the device has one
       const voices = voicesRef.current;
-      const langPrefix = lang.split('-')[0];
+      const langPrefix = uttLang.split('-')[0];
       const match = voices.find((v) => v.lang.startsWith(langPrefix));
       if (match) utt.voice = match;
 
