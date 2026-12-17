@@ -32,7 +32,7 @@ export interface Outcome { status: 'done' | 'ignored' | 'needs_attention'; note:
 export async function processPurchase(raw: Record<string, unknown>, d: Deps): Promise<Outcome> {
   const p = parsePurchase(raw);
   if (!p.approved) return { status: 'ignored', note: 'payment_not_approved' };
-  const plan = planForAmount(p.amount);
+  const plan = planForAmount(p.amount, p.product);
   if (!plan) return { status: 'needs_attention', note: `unknown_amount:${p.amount ?? 'missing'}` };
   if (!p.email) return { status: 'needs_attention', note: 'missing_email' };
 

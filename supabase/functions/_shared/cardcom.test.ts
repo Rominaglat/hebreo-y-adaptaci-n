@@ -39,6 +39,8 @@ describe('parsing', () => {
     expect([234, 244, 297, 1485, 99].map((a) => planForAmount(a)?.id)).toEqual(['mensual_234', 'mensual_244', 'mensual_297', 'semestral', 'regreso_99']);
     expect(planForAmount(99)).toMatchObject({ kind: 'monthly', monthlyAfter: 244 });
     expect(planForAmount(30)).toBeNull();
+    expect(planForAmount(99, 'Comunidad VIP · Tu primer mes a ₪99')?.id).toBe('regreso_99');
+    expect(planForAmount(99, 'Comunidad VIP · Primer mes ₪99, luego ₪297')).toMatchObject({ id: 'oferta_99', monthlyAfter: 297 });
   });
   it('a missing response code is not an approval', () => {
     expect(parsePurchase(purchase({ responsecode: '' })).approved).toBe(false);
@@ -222,6 +224,7 @@ describe('price notices', () => {
     expect([20, 4, 3, 1, -1].map((x) => w(x))).toEqual([null, null, 'renewal_3d', 'renewal_3d', null]);
     expect(w(2, { notice_3d_at: 'x' })).toBeNull();
     expect(n(2, { plan: 'mensual_297' })).toBeNull();
+    expect(n(2, { plan: 'oferta_99', notice_3d_at: null })).toBe('renewal_3d');
   });
 });
 

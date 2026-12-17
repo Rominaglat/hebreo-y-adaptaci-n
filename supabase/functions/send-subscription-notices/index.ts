@@ -24,7 +24,7 @@ serve(async (req) => {
 
   const { data: subs, error } = await db.from("cardcom_subscriptions")
     .select("id,payer_email,full_name,plan,status,promo_ends_at,notice_45d_at,notice_21d_at,notice_3d_at")
-    .in("plan", ["semestral", "regreso_99"]).eq("status", "active").gt("promo_ends_at", now.toISOString());
+    .in("plan", ["semestral", "regreso_99", "oferta_99"]).eq("status", "active").gt("promo_ends_at", now.toISOString());
   if (error) { console.error("[notices] read failed:", error); return json({ error: "unavailable" }, 500); }
 
   const result = { due: 0, sent: 0, failed: 0 };

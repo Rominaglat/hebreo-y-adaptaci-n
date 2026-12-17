@@ -16,7 +16,7 @@ export const DAY_MS = 86_400_000;
 export const SEMESTER_MONTHS = 6;
 export const GRACE_DAYS = 7;
 
-export type PlanId = 'mensual_234' | 'mensual_244' | 'mensual_297' | 'semestral' | 'regreso_99';
+export type PlanId = 'mensual_234' | 'mensual_244' | 'mensual_297' | 'semestral' | 'regreso_99' | 'oferta_99';
 export interface Plan { id: PlanId; kind: 'monthly' | 'semester'; charged: number; monthlyAfter: number; /** Months at the first price before monthlyAfter (monthly plans). */ introMonths?: number }
 
 // The amount is the only field that tells the pages apart: the 234 and 244 pages
@@ -28,13 +28,17 @@ const PLANS: Plan[] = [
   { id: 'semestral', kind: 'semester', charged: 1485, monthlyAfter: 297 },
   // Win-back offer for former students: first month 99, then their old 244 every month.
   { id: 'regreso_99', kind: 'monthly', charged: 99, monthlyAfter: 244, introMonths: 1 },
+  // The same first month for new students from the ads (/oferta), then the regular 297.
+  // Its Cardcom item name carries "297"; that is how it is told apart from the 244 one.
+  { id: 'oferta_99', kind: 'monthly', charged: 99, monthlyAfter: 297, introMonths: 1 },
 ];
 
 export function planById(id: PlanId): Plan | null {
   return PLANS.find((p) => p.id === id) ?? null;
 }
 
-export function planForAmount(amount: number | null): Plan | null {
+export function planForAmount(amount: number | null, product: string | null = null): Plan | null {
+  if (amount === 99 && product && /297/.test(product)) return planById('oferta_99');
   return PLANS.find((p) => p.charged === amount) ?? null;
 }
 
@@ -249,7 +253,7 @@ export function noticeDue(
   if (sub.status !== 'active' || !end) return null;
   const days = (end.getTime() - now.getTime()) / DAY_MS;
   // Win-back: one month at 99, then 244. Romina promised a mail 3 days before.
-  if (sub.plan === 'regreso_99') return days <= 3 && days > 0 && !sub.notice_3d_at ? 'renewal_3d' : null;
+  if (sub.plan === 'regreso_99' || sub.plan === 'oferta_99') return days <= 3 && days > 0 && !sub.notice_3d_at ? 'renewal_3d' : null;
   if (sub.plan !== 'semestral') return null;
   if (days <= 45 && days > 30 && !sub.notice_45d_at) return 'price_change_45d';
   if (days <= 21 && days > 0 && !sub.notice_21d_at) return 'price_change_21d';
